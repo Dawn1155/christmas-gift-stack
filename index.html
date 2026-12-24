@@ -489,18 +489,37 @@ function drawTree(x,y,scale){
  ctx.restore();
 }
 function drawGift(g){
- if(!g||!isoSheet.complete||!isoSheet.naturalWidth)return;
- const cell=128,variant=((g.idx||0)%4),sx=(variant%2)*cell,sy=Math.floor(variant/2)*cell;
- const size=Math.max(g.w||150,g.h||145)*1.16;
+ if(!g)return;
+ const im=g.im;
+ const w=g.w||150,h=g.h||146;
  ctx.save();
  ctx.translate(g.x,g.y+cam);
  ctx.rotate(g.angle||0);
- // Exact isometric 3D gift artwork: complete top, front and side planes
- // are part of one continuous solid box, not separately drawn side strips.
- ctx.shadowColor='rgba(10,30,45,.32)';
- ctx.shadowBlur=16;
- ctx.shadowOffsetY=9;
- ctx.drawImage(isoSheet,sx,sy,cell,cell,-size/2,-size/2,size,size);
+ const x=-w/2,y=-h/2;
+ const dx=Math.max(20,Math.min(34,w*.18));
+ const dy=dx*.50;
+ // Solid right side and top planes sit behind the original gift artwork.
+ // They overlap the front by 2px to avoid seams while remaining one volume.
+ const shade=['#8b171c','#12612d','#a82023','#b8a47d'][((g.idx||0)%4)];
+ const side=ctx.createLinearGradient(w/2-2,0,w/2+dx,0);
+ side.addColorStop(0,shade);side.addColorStop(1,'#182d35');
+ ctx.fillStyle=side;
+ ctx.beginPath();ctx.moveTo(w/2-2,y+2);ctx.lineTo(w/2+dx,y-dy);ctx.lineTo(w/2+dx,y+h-dy);ctx.lineTo(w/2-2,y+h);ctx.closePath();ctx.fill();
+ const top=ctx.createLinearGradient(0,y-dy,0,y+2);
+ top.addColorStop(0,'#fff0bd');top.addColorStop(1,'#bd9652');
+ ctx.fillStyle=top;
+ ctx.beginPath();ctx.moveTo(x-1,y+2);ctx.lineTo(x+dx,y-dy);ctx.lineTo(w/2+dx,y-dy);ctx.lineTo(w/2-1,y+2);ctx.closePath();ctx.fill();
+ // Slight top-face ribbon continuation, aligned with the front ribbon.
+ ctx.strokeStyle='rgba(255,211,104,.92)';ctx.lineWidth=Math.max(9,w*.075);
+ ctx.beginPath();ctx.moveTo(0,y+1);ctx.lineTo(dx*.55,y-dy);ctx.stroke();
+ ctx.shadowColor='rgba(10,30,45,.30)';ctx.shadowBlur=12;ctx.shadowOffsetY=7;
+ if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,x,y,w,h);
+ else {
+   const colors=['#d92828','#167a37','#f4dfb1','#b61f29'];
+   ctx.fillStyle=colors[(g.idx||0)%4];ctx.fillRect(x,y,w,h);
+   ctx.strokeStyle='#e7b34e';ctx.lineWidth=11;ctx.strokeRect(x+6,y+6,w-12,h-12);
+   ctx.fillStyle='#edbe55';ctx.beginPath();ctx.ellipse(0,y+h*.48,29,14,0,0,Math.PI*2);ctx.fill();
+ }
  ctx.restore();
 }
 function drawClaw(){
@@ -533,21 +552,32 @@ function drawClaw(){
 
 function draw(){
  ctx.clearRect(0,0,W,H);
- drawCityBackground();
- // Settled tower shares one subtle lean, just as in Tower Bloxx.
+ // Main scene. Keep a guaranteed fallback so one failed decorative layer
+ // can never blank the complete game canvas.
+ try{drawCityBackground();}
+ catch(err){
+   const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#75d9df');sky.addColorStop(1,'#b4e5ca');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+   if(bg&&bg.complete&&bg.naturalWidth){
+     const scale=Math.max(W/bg.naturalWidth,H/bg.naturalHeight);
+     const bw=bg.naturalWidth*scale,bh=bg.naturalHeight*scale;
+     ctx.drawImage(bg,(W-bw)/2,(H-bh)/2,bw,bh);
+   }
+ }
+ // Tower base and stacked gifts.
  if(placed.length){
    const base=placed[0],towerHeight=Math.max(0,base.y-getTop());
    const heightFactor=Math.min(1.8,towerHeight/900);
    const towerSway=Math.sin(time*1.1)*Math.min(.055,.008+heightFactor*.026);
    ctx.save();ctx.translate(base.x,base.y+cam);ctx.rotate(towerSway);ctx.translate(-base.x,-(base.y+cam));
-   for(const g of placed)drawGift(g);
+   for(const g of placed){try{drawGift(g)}catch(err){}}
    ctx.restore();
  }
- for(const g of falling)drawGift(g);
- if(state==='over')for(const g of collapseParts)drawGift(g);
- // Active 3D present remains centered beneath the holiday crane until release.
+ for(const g of falling){try{drawGift(g)}catch(err){}}
+ if(state==='over')for(const g of collapseParts){try{drawGift(g)}catch(err){}}
  if(active&&(state==='ready'||state==='opening')){
-   ctx.save();ctx.translate(360,0);ctx.rotate(sway);ctx.translate(-360,0);drawGift(active);ctx.restore();
+   ctx.save();ctx.translate(360,0);ctx.rotate(sway);ctx.translate(-360,0);
+   try{drawGift(active)}catch(err){}
+   ctx.restore();
  }
  drawClaw();
 }
