@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v60</title>
+<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v61</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10052f;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:manipulation}
 body{display:flex;align-items:center;justify-content:center}
@@ -36,7 +36,7 @@ button{font-size:4.7cqw}
 <canvas id="game" aria-label="聖誕禮物疊疊樂" width="720" height="1280"></canvas>
 <div id="hud"><div class="pill"><small>目前堆疊</small><strong id="score">0</strong></div><div class="pill"><small>最高紀錄</small><strong id="best">0</strong></div></div>
 <div id="hint">✦　點擊畫面放下禮物　✦</div><div id="tap" role="button" tabindex="0" aria-label="點擊放下禮物"></div>
-<div id="overlay"><div id="panel"><h1>禮物塔倒塌了！</h1><p>這次成功站立的禮物</p><div id="finalCount">0</div><p>個聖誕禮物</p><button id="restart">再玩一次</button></div></div>
+<div id="overlay"><div id="panel"><h1 id="endTitle">禮物塔倒塌了！</h1><p>這次成功站立的禮物</p><div id="finalCount">0</div><p>個聖誕禮物</p><button id="restart">再玩一次</button></div></div>
 </div>
 <script>
 (()=>{'use strict';
@@ -190,105 +190,148 @@ function drawClaw(yaw){
  ctx.restore();
 }
 
-function giftAxes(g){
- const a=g.angle||0,c=Math.cos(a),s=Math.sin(a);
- return [{x:c,y:s},{x:-s,y:c}];
-}
-function giftVertices(g){
- const a=g.angle||0,c=Math.cos(a),s=Math.sin(a),hw=g.w/2,hh=g.h/2;
- return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([x,y])=>({x:g.x+x*c-y*s,y:g.y+x*s+y*c}));
-}
-function projectVertices(v,axis){
- let lo=Infinity,hi=-Infinity;
- for(const p of v){const d=p.x*axis.x+p.y*axis.y;lo=Math.min(lo,d);hi=Math.max(hi,d);}
- return {lo,hi};
-}
-function resolveGiftPair(a,b){
- const va=giftVertices(a),vb=giftVertices(b),axes=[...giftAxes(a),...giftAxes(b)];
- let best=Infinity,nx=0,ny=0;
- for(const axis of axes){
-   const pa=projectVertices(va,axis),pb=projectVertices(vb,axis);
-   const overlap=Math.min(pa.hi,pb.hi)-Math.max(pa.lo,pb.lo);
-   if(overlap<=0)return;
-   if(overlap<best){best=overlap;nx=axis.x;ny=axis.y;}
- }
- const dx=b.x-a.x,dy=b.y-a.y;
- if(dx*nx+dy*ny<0){nx=-nx;ny=-ny;}
- const ma=a.mass||1,mb=b.mass||1,ia=1/(a.inertia||Math.max(1,ma*(a.w*a.w+a.h*a.h)/12)),ib=1/(b.inertia||Math.max(1,mb*(b.w*b.w+b.h*b.h)/12));
- const invA=1/ma,invB=1/mb;
- // Contact approximation at the midpoint of the overlapping bodies.
- const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
- const rax=cx-a.x,ray=cy-a.y,rbx=cx-b.x,rby=cy-b.y;
- const vax=(a.vx||0)-(a.spin||0)*ray,vay=(a.vy||0)+(a.spin||0)*rax;
- const vbx=(b.vx||0)-(b.spin||0)*rby,vby=(b.vy||0)+(b.spin||0)*rbx;
- const rvx=vbx-vax,rvy=vby-vay,vn=rvx*nx+rvy*ny;
- // Remove overlap with a small positional correction; no artificial bounce.
- const correction=Math.max(0,best-.25)*.72/(invA+invB);
- a.x-=nx*correction*invA;a.y-=ny*correction*invA;
- b.x+=nx*correction*invB;b.y+=ny*correction*invB;
- if(vn>=0)return;
- const ran=rax*ny-ray*nx,rbn=rbx*ny-rby*nx;
- const j=-vn/(invA+invB+ran*ran*ia+rbn*rbn*ib);
- const ix=j*nx,iy=j*ny;
- a.vx=(a.vx||0)-ix*invA;a.vy=(a.vy||0)-iy*invA;
- b.vx=(b.vx||0)+ix*invB;b.vy=(b.vy||0)+iy*invB;
- a.spin=(a.spin||0)-ran*j*ia;b.spin=(b.spin||0)+rbn*j*ib;
- // Tangential friction transfers some rolling motion without a springy rebound.
- const tx=-ny,ty=nx,vt=rvx*tx+rvy*ty;
- const jt=Math.max(-j*.42,Math.min(j*.42,-vt/(invA+invB+ran*ran*ia+rbn*rbn*ib)));
- a.vx-=jt*tx*invA;a.vy-=jt*ty*invA;
- b.vx+=jt*tx*invB;b.vy+=jt*ty*invB;
- a.spin-=ran*jt*ia;b.spin+=rbn*jt*ib;
-}
-function stepFallingGiftPhysics(dt){
- const sub=2,step=dt/sub;
- for(let k=0;k<sub;k++){
-   for(const g of collapseParts){
-     g.vy=Math.min(2200,(g.vy||0)+2050*step);
-     g.x+=(g.vx||0)*step;g.y+=(g.vy||0)*step;
-     g.angle+=(g.spin||0)*step;
-     g.vx*=Math.exp(-.10*step);g.spin*=Math.exp(-.08*step);
-   }
-   // Several solver passes let gifts push, rotate and roll against neighbours.
-   for(let pass=0;pass<4;pass++){
-     for(let i=0;i<collapseParts.length;i++){
-       const a=collapseParts[i];
-       for(let j=i+1;j<collapseParts.length;j++)resolveGiftPair(a,collapseParts[j]);
-     }
-     for(const g of collapseParts){
-       const v=giftVertices(g);
-       let lowest=-Infinity,contact=null;
-       for(const p of v)if(p.y>lowest){lowest=p.y;contact=p;}
-       if(lowest>(floorY-baseDepth)){
-         const pen=lowest-(floorY-baseDepth);g.y-=pen*.82;
-         const rx=contact.x-g.x,ry=contact.y-g.y;
-         const vx=(g.vx||0)-(g.spin||0)*ry,vy=(g.vy||0)+(g.spin||0)*rx;
-         if(vy>0){
-           const invM=1/(g.mass||1),invI=1/(g.inertia||1);
-           const rn=rx,den=invM+rn*rn*invI;
-           const impulse=vy/Math.max(.0001,den);
-           g.vy-=impulse*invM;
-           g.spin-=rn*impulse*invI;
-           // Snow contact is fully inelastic: gifts settle/roll, never spring upward.
-           if(g.vy<0)g.vy=0;
-           // High friction at the snow surface makes the gift roll to rest.
-           const tangentV=vx;
-           const friction=Math.max(-impulse*.58,Math.min(impulse*.58,tangentV/Math.max(.0001,invM+ry*ry*invI)));
-           g.vx-=friction*invM;g.spin+=ry*friction*invI;
-         }
-         g.vy=Math.max(0,g.vy||0);
-         if(Math.abs(g.vx)<3&&Math.abs(g.spin)<.018&&g.y+g.h/2>=(floorY-baseDepth)-1){g.vx=0;g.spin=0;}
-       }
-     }
-   }
- }
-}
 
+// Contacts use the box footprint in the plane of the swing. The depth
+// visible on the top and side is rendered separately by drawBox.
+const gravity=2260;
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function setMass(g){
+ g.w=base*(Math.cos(g.yaw)+Math.abs(Math.sin(g.yaw)));
+ g.im=1/g.mass;
+ g.inertia=g.mass*(g.w*g.w+g.h*g.h)/12;
+ g.ii=1/g.inertia;
+}
+function touchPoint(g,p){
+ const c=Math.cos(g.angle),s=Math.sin(g.angle),r=g.w*.5,h=g.h*.5;
+ const left=p?p.x-p.w/2:-Infinity,right=p?p.x+p.w/2:Infinity;
+ const mid=g.x-h*s;
+ const lo=Math.max(left,mid-r*c),hi=Math.min(right,mid+r*c);
+ if(lo>hi)return null;
+ const x=s>0?hi:s<0?lo:clamp(mid,lo,hi);
+ const u=(x-mid)/c;
+ return {x,u,depth:h*c+u*s,y:p?p.y-p.h/2:floorY-baseDepth};
+}
+// In a balanced landing, the first touching corner stays planted. Only the
+// motion remaining after an inelastic impact turns the other edge down.
+function startSeat(g,hit){
+ const h=g.h/2,dx=hit.x-g.x,dy=hit.depth;
+ const inertia=g.inertia/g.mass+dx*dx+dy*dy;
+ const momentum=Math.abs(dx*g.vy-dy*g.vx);
+ g.pivot=hit;g.vx=g.vy=0;
+ g.turnRate=clamp(.24*momentum/inertia,.75,3.35);
+ g.pivotInertia=inertia;
+ state='seating';
+ if(Math.abs(g.angle)<.0001)seat(g,0);
+}
+function seat(g,dt){
+ const {x,y,u}=g.pivot,h=g.h/2;
+ g.turnRate+=dt*gravity*Math.abs(x-g.x)/g.pivotInertia;
+ g.angle=Math.sign(g.angle)*Math.max(0,Math.abs(g.angle)-g.turnRate*dt);
+ const c=Math.cos(g.angle),s=Math.sin(g.angle);
+ g.x=x-u*c+h*s;g.y=y-u*s-h*c;
+ if(!g.angle){delete g.pivot;land(g)}
+}
+function fixed(x,y,w,h){
+ return {x,y,w,h,angle:0,im:0,ii:0,vx:0,vy:0,spin:0};
+}
+function axes(b){
+ const c=Math.cos(b.angle),s=Math.sin(b.angle);
+ b.axes=[{x:c,y:s,r:b.w/2},{x:-s,y:c,r:b.h/2}];
+ b.rx=(Math.abs(c)*b.w+Math.abs(s)*b.h)/2;
+ b.ry=(Math.abs(c)*b.h+Math.abs(s)*b.w)/2;
+}
+function dot(a,b){return a.x*b.x+a.y*b.y}
+function projected(b,n){
+ return Math.abs(dot(b.axes[0],n))*b.axes[0].r+Math.abs(dot(b.axes[1],n))*b.axes[1].r;
+}
+// Separating axes identify the colliding face. Clip the incident edge
+// to it to obtain up to two independent contacts, including their levers.
+function collide(a,b,points){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ if(Math.abs(dx)>a.rx+b.rx+.1||Math.abs(dy)>a.ry+b.ry+.1)return;
+ let min=Infinity,ref,inc,normal;
+ for(const body of [a,b]){
+  const other=body===a?b:a;
+  for(const n of body.axes){
+   const overlap=n.r+projected(other,n)-Math.abs(n.x*dx+n.y*dy);
+   if(overlap<-.1)return;
+   if(overlap<min-.00001){min=overlap;ref=body;inc=other;normal=n}
+  }
+ }
+ const d=(inc.x-ref.x)*normal.x+(inc.y-ref.y)*normal.y>=0?1:-1;
+ const nx=normal.x*d,ny=normal.y*d,tx=-ny,ty=nx;
+ const span=ref.axes[ref.axes[0]===normal?1:0].r;
+ const j=Math.abs(dot(inc.axes[0],normal))>Math.abs(dot(inc.axes[1],normal))?0:1;
+ const face=inc.axes[j],along=inc.axes[1-j];
+ const depth=(face.x*nx+face.y*ny>0?-1:1)*face.r;
+ const px=inc.x+face.x*depth,py=inc.y+face.y*depth;
+ const off=(px-ref.x)*tx+(py-ref.y)*ty,k=along.x*tx+along.y*ty;
+ const l=(-span-off)/k,r=(span-off)/k;
+ const lo=Math.max(-along.r,Math.min(l,r)),hi=Math.min(along.r,Math.max(l,r));
+ if(hi<lo)return;
+ for(let i=0;i<(hi-lo<.2?1:2);i++){
+  const len=i===0?lo:hi;
+  const x=px+along.x*len,y=py+along.y*len;
+  const pen=normal.r-(x-ref.x)*nx-(y-ref.y)*ny;
+  if(pen<-.1)continue;
+  const ax=x-ref.x,ay=y-ref.y,bx=x-inc.x,by=y-inc.y;
+  const an=ax*ny-ay*nx,bn=bx*ny-by*nx,at=ax*nx+ay*ny,bt=bx*nx+by*ny;
+  const m=ref.im+inc.im;
+  points.push({a:ref,b:inc,nx,ny,an,bn,at,bt,pen,
+   mn:1/(m+an*an*ref.ii+bn*bn*inc.ii),mt:1/(m+at*at*ref.ii+bt*bt*inc.ii),
+   normalImpulse:0,frictionImpulse:0});
+ }
+}
+function solveVelocity(q){
+ const {a,b,nx,ny,an,bn,at,bt}=q;
+ const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+b.spin*bn-a.spin*an;
+ const impulse=Math.max(-q.normalImpulse,-vn*q.mn);
+ q.normalImpulse+=impulse;
+ a.vx-=nx*impulse*a.im;a.vy-=ny*impulse*a.im;a.spin-=an*impulse*a.ii;
+ b.vx+=nx*impulse*b.im;b.vy+=ny*impulse*b.im;b.spin+=bn*impulse*b.ii;
+ const vt=-(b.vx-a.vx)*ny+(b.vy-a.vy)*nx+b.spin*bt-a.spin*at;
+ const edge=a.im===0?a:b.im===0?b:null;
+ const limit=q.normalImpulse*(edge?(edge.h>300 ? 0 : .27) : .155);
+ const friction=clamp(q.frictionImpulse-vt*q.mt,-limit,limit)-q.frictionImpulse;
+ q.frictionImpulse+=friction;
+ a.vx+=ny*friction*a.im;a.vy-=nx*friction*a.im;a.spin-=at*friction*a.ii;
+ b.vx-=ny*friction*b.im;b.vy+=nx*friction*b.im;b.spin+=bt*friction*b.ii;
+}
+// Solve overlaps independently of velocity, so correcting a deep contact
+// never adds rebound energy to the boxes.
+function solvePosition(q){
+ const {a,b,nx,ny,an,bn}=q;
+ const impulse=clamp(q.pen-.12,0,16)*.39*q.mn;
+ a.x-=nx*impulse*a.im;a.y-=ny*impulse*a.im;a.angle-=an*impulse*a.ii;
+ b.x+=nx*impulse*b.im;b.y+=ny*impulse*b.im;b.angle+=bn*impulse*b.ii;
+}
+let boundaries=[];
+function initBounds(){
+ const floor=floorY-baseDepth;
+ const height=H+cam+500;
+ boundaries=[fixed(W/2,floor+150,W+600,300),
+  fixed(-177,floor-height/2,300,height),fixed(W+177,floor-height/2,300,height)];
+ boundaries.forEach(axes);
+}
+function rubbleStep(dt){
+ const points=[];
+ for(let i=0;i<collapseParts.length;i++){
+  const g=collapseParts[i];
+  g.vy=Math.min(2350,g.vy+gravity*dt);
+  g.vx*=Math.exp(-.17*dt);g.spin*=Math.exp(-.35*dt);
+  g.x+=g.vx*dt;g.y+=g.vy*dt;g.angle+=g.spin*dt;
+  axes(g);
+  for(const edge of boundaries)collide(edge,g,points);
+  for(let j=i-1;j>=0;j--)collide(collapseParts[j],g,points);
+ }
+ for(let pass=0;pass<12;pass++)for(const p of points)solveVelocity(p);
+ for(const p of points)solvePosition(p);
+}
 
 const floorY=1160, STACK_TRIGGER_Y=704,HOLD_SCREEN_Y=350;
 const baseDepth=base*depthScale/2;
 let placed=[],active,falling,state,last,time,cam,camTarget,phase,sway,clawOpen;
-let openStart,openFrom,openTo,openDuration,dropStarted,collapseParts=[],collapseTimer;
+let openStart,openFrom,openTo,openDuration,collapseParts=[],collapseTimer=0;
 let best=0,bag=[],previous=-1;
 try{best=Math.max(0,Number(localStorage.getItem('giftStack.best'))||0)}catch{}
 function ease(t){t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
@@ -308,106 +351,163 @@ function hud(){scoreEl.textContent=placed.length;bestEl.textContent=best}
 function heldYaw(){return Math.max(-Math.PI/4,Math.min(Math.PI/4,-sway*2.21))}
 function reset(){
  placed=[];collapseParts=[];falling=null;cam=camTarget=0;state='ready';
- phase=sway=time=clawOpen=0;last=null;
+ phase=sway=time=clawOpen=collapseTimer=0;swingLevel=1;fallTime=0;last=null;
  active=makeGift();animateOpen(0,.01);
  overlay.style.display='none';hint.classList.remove('hide');hud();
 }
+let swingLevel=1,fallTime=0,roundEnd=0;
+const baseRate=.82;
+function amplitude(level){return .46+.265*(1-Math.exp(-(level-1)/9))}
+function updateSwing(dt){
+ // Ramp the next period and arc while the claw is empty. The phase is
+ // integrated rather than rescaled, so it stays continuous across levels.
+ if(state==='falling'||state==='seating'){
+  fallTime+=dt;
+  swingLevel=placed.length+1+ease(fallTime/.36);
+ }
+ phase+=dt*baseRate*speed(swingLevel);
+ sway=amplitude(swingLevel)*Math.sin(phase);
+ clawOpen=openFrom+(openTo-openFrom)*ease((time-openStart)/openDuration);
+}
 function release(){
  if(state!=='ready'||!active)return;
- state='opening';hint.classList.add('hide');
- animateOpen(1,.25);dropStarted=time+.15;
+ hint.classList.add('hide');
+ const g=active,s=Math.sin(sway),c=Math.cos(sway);
+ const rate=amplitude(swingLevel)*baseRate*speed(swingLevel)*Math.cos(phase);
+ // Use the same rotation, position and heading as the last displayed
+ // frame. The grip damps part of the lateral velocity on release.
+ g.x=W/2-HOLD_SCREEN_Y*s;g.y=HOLD_SCREEN_Y*c-cam;
+ g.angle=sway;g.yaw=heldYaw();setMass(g);
+ const handSpeed=-HOLD_SCREEN_Y*c*rate;
+ g.vx=.30*handSpeed/Math.hypot(1,handSpeed/330);
+ g.vy=Math.max(0,-HOLD_SCREEN_Y*s*rate*.3);
+ g.spin=0;
+ active=null;falling=g;state='falling';fallTime=0;
+ animateOpen(1,.115);
 }
 function getTop(){
  return placed.length?placed[placed.length-1].y-boxH/2:floorY-baseDepth;
 }
-function detach(){
- const g=active;
- g.x=W/2-HOLD_SCREEN_Y*Math.sin(sway);
- g.y=HOLD_SCREEN_Y*Math.cos(sway)-cam;
- g.angle=g.startAngle=sway;
- g.yaw=g.startYaw=heldYaw();
- g.startY=g.y;
- g.target=getTop()-boxH/2+(placed.length?1:0);
- g.vx=-HOLD_SCREEN_Y*Math.cos(sway)*(.30*Math.cos(phase)+.039*Math.cos(phase*.52+.8))*.82*speed(placed.length+1)*.035;
- active=null;falling=g;state='falling';
+function topEdge(){
+ if(!placed.length)return floorY;
+ return getTop()-lid*depthScale*.5*(placed[placed.length-1].w/base);
 }
-function supportFailure(g){
- // For every contact, check the load carried above it, starting at the top.
- let mass=g.mass,xmass=g.mass*g.x;
+function supportFailure(g,endX){
+ // Check the combined load on each overlapping pair of faces.
+ let mass=g.mass,xmass=g.mass*endX,upperX=endX,upperW=g.w;
  for(let i=placed.length-1;i>=0;i--){
-  const p=placed[i],dx=xmass/mass-p.x;
-  if(Math.abs(dx)>p.w*.46)return Math.sign(dx);
-  mass+=p.mass;xmass+=p.x*p.mass;
+  const p=placed[i],center=xmass/mass;
+  const left=Math.max(p.x-p.w*.5,upperX-upperW*.5);
+  const right=Math.min(p.x+p.w*.5,upperX+upperW*.5);
+  const margin=Math.min(6,p.w*.035);
+  if(center<left+margin||center>right-margin){
+   const dir=center<(left+right)/2?-1:1;
+   return {i,dir,x:dir<0?left:right,y:p.y-p.h*.5};
+  }
+  mass+=p.mass;xmass+=p.x*p.mass;upperX=p.x;upperW=p.w;
  }
- return 0;
+ return null;
 }
-function collapse(g,dir,miss){
+function drop(dt){
+ const g=falling,p=placed[placed.length-1];
+ g.x+=g.vx*dt;g.y+=g.vy*dt+.5*gravity*dt*dt;g.vy+=gravity*dt;
+ // Orientation remains untouched for the entire free flight.
+ const hit=touchPoint(g,p);
+ if(!hit){
+  const reach=.5*(g.h*Math.cos(g.angle)+g.w*Math.abs(Math.sin(g.angle)));
+  if(g.y+reach>=getTop())collapse(g,null);
+  return;
+ }
+ if(g.y+hit.depth<hit.y)return;
+ g.y=hit.y-hit.depth;
+ const fault=supportFailure(g,hit.x-hit.u);
+ if(fault){collapse(g,fault);return}
+ startSeat(g,hit);
+}
+function collapse(g,fault){
  state='over';collapseTimer=0;
- collapseParts=placed.concat(g);falling=null;active=null;
- const pivot=placed[0].x+dir*base/2;
- collapseParts.forEach((p,i)=>{
-  const distance=Math.max(0,floorY-baseDepth-p.y);
-  p.vx=dir*(18+Math.min(425,distance*.85));
-  p.vy=Math.max(20,dir*(p.x-pivot)+45);
-  p.spin=dir*(.95+Math.min(.9,i*.13));
-  if(p===g){p.vx=dir*(miss?58:154);p.vy=miss?640:96;p.spin=dir*2.25}
- });
- placed=[];
+ document.getElementById('endTitle').textContent=fault?'禮物塔倒塌了！':'禮物掉下去了！';
+ collapseParts=placed.concat(g);
+ roundEnd=3.55+Math.min(2.4,cam/1350);
+ if(fault){
+  // Only the unsupported span initially turns. Its lever arm and moment of
+  // inertia convert the incoming momentum to rotation around the failed edge.
+  const {i,x,y,dir}=fault;
+  let inertia=0;
+  for(let j=i+1;j<collapseParts.length;j++){
+   const b=collapseParts[j];
+   inertia+=b.inertia+b.mass*((b.x-x)**2+(b.y-y)**2);
+  }
+  const torque=(g.x-x)*g.vy-(g.y-y)*g.vx;
+  const omega=dir*clamp(Math.abs(torque*g.mass/inertia)*.57+.78,.8,3.35);
+  const impact=g.vy;
+  for(let j=i+1;j<collapseParts.length;j++){
+   const b=collapseParts[j];
+   const turn=omega/Math.max(1,Math.abs(omega*(y-b.y))/450);
+   b.vx+=(y-b.y)*turn;b.vy=(b.x-x)*turn;b.spin=turn;
+  }
+  // The off-centre impact loads the stack through its outer foot.
+  // Rotate the supporting span as a unit before contacts shear it apart.
+  const lower=placed[0],arm=lower.x+dir*lower.w/2;
+  const floor=floorY-baseDepth,rise=floor-placed[i].y;
+  const tip=i===0?0:dir*Math.min(3.55,(505+.085*impact)/(rise+12));
+  for(let j=0;j<=i;j++){
+   const b=placed[j],force=impact*Math.exp(-(i-j)*.85);
+   b.vx=tip*(floor-b.y) - (i>0 ? dir*65 : 0);
+   b.vy=tip*(b.x-arm)+force*.072;
+   b.spin=tip+dir*force*.00045;
+  }
+ }
+ initBounds();
+ placed=[];falling=null;active=null;
 }
 function land(g){
- g.y=g.target;g.angle=0;g.yaw=0;g.vy=g.vx=0;
- const fail=supportFailure(g);
- if(fail){
-  const miss=Math.abs(g.x-placed[placed.length-1].x)>=base;
-  collapse(g,fail,miss);return;
- }
+ g.vy=g.vx=g.spin=0;
  placed.push(g);falling=null;
+ swingLevel=placed.length+1;
  if(best<placed.length){
   best=placed.length;
   try{localStorage.setItem('giftStack.best',String(best))}catch{}
  }
- hud();
- // The highest visible edge of the back of the lid crosses the guide first.
- camTarget=Math.max(camTarget,STACK_TRIGGER_Y-(getTop()-lid*depthScale/2));
- active=makeGift();state='ready';animateOpen(0,.34);
+ hud();camTarget=Math.max(camTarget,STACK_TRIGGER_Y-topEdge());
+ active=makeGift();state='ready';animateOpen(0,.18);
 }
 function update(dt){
  time+=dt;
- phase+=dt*.82*speed(placed.length+1);
- sway=Math.sin(phase)*.30+(Math.sin(phase*.52+.8)*.075)*ease(time/.8);
- clawOpen=openFrom+(openTo-openFrom)*ease((time-openStart)/openDuration);
+ if(state==='result')return;
+ updateSwing(dt);
  if(state==='over'){
-  collapseTimer+=dt;stepFallingGiftPhysics(dt);
-  if(collapseTimer>=3.8){
+  collapseTimer+=dt;rubbleStep(dt);
+  // Follow the tumbling load down only after the round has ended.
+  const top=collapseParts[collapseParts.length-1];
+  const target=Math.max(0,STACK_TRIGGER_Y-top.y+80);
+  cam+=(Math.min(cam,target)-cam)*(-Math.expm1(-dt*5.5));
+  if(collapseTimer>=roundEnd){
    state='result';overlay.style.display='flex';finalCount.textContent=collapseParts.length-1;
   }
   return;
  }
- if(state==='result')return;
  cam+=(camTarget-cam)*(-Math.expm1(-dt*2));
- if(state==='opening'&&time>=dropStarted)detach();
- if(state==='falling'){
-  const g=falling;
-  g.vy=Math.min(1500,g.vy+1850*dt);g.x+=g.vx*dt;g.y+=g.vy*dt;
-  const t=(g.y-g.startY)/Math.max(1,g.target-g.startY);
-  g.angle=g.startAngle*(1-ease(t*1.25));
-  g.yaw=g.startYaw*(1-ease(t*1.13));
-  if(g.y>=g.target)land(g);
- }
+ if(state==='falling')drop(dt);
+ else if(state==='seating')seat(falling,dt);
+}
+function groundShadow(g){
+ if(floorY+cam>H+55)return;
+ const reach=.5*(g.h*Math.abs(Math.cos(g.angle))+g.w*Math.abs(Math.sin(g.angle)));
+ const gap=Math.max(0,floorY-baseDepth-g.y-reach);
+ if(gap>415)return;
+ ctx.save();ctx.translate(g.x,floorY+cam-3);ctx.scale((g.w/144+gap*.001),.16+gap*.00019);
+ ctx.globalAlpha=Math.pow(1-gap/415,1.8);
+ const shadow=ctx.createRadialGradient(0,0,0,0,0,110);
+ shadow.addColorStop(0,'#3712579c');shadow.addColorStop(.65,'#49216954');shadow.addColorStop(1,'#44246c00');
+ ctx.fillStyle=shadow;ctx.fillRect(-110,-110,220,220);ctx.restore();
 }
 function draw(){
  drawBackground();
- for(const g of placed){
-  const y=g.y+cam;if(y>H+150)continue;
-  if(g===placed[0]){
-   ctx.save();
-   ctx.translate(g.x,floorY+cam-2);ctx.scale(1,.16);
-   const shadow=ctx.createRadialGradient(0,0,0,0,0,110);
-   shadow.addColorStop(0,'#3712579c');shadow.addColorStop(.65,'#49216954');shadow.addColorStop(1,'#44246c00');
-   ctx.fillStyle=shadow;ctx.fillRect(-110,-110,220,220);ctx.restore();
-  }
-  drawGift(g);
- }
+ if(placed.length)groundShadow(placed[0]);
+ if(falling&&!placed.length)groundShadow(falling);
+ for(const g of collapseParts)groundShadow(g);
+ for(const g of placed)drawGift(g);
  if(falling)drawGift(falling);
  for(const g of collapseParts)drawGift(g);
  const yaw=heldYaw();
@@ -418,11 +518,15 @@ function draw(){
  drawClaw(yaw);
 }
 
+// Use identical physics steps on phones and high refresh displays.
+const step=1/180;
+let pending=0;
 function frame(ts){
  if(state==='result'){last=null;requestAnimationFrame(frame);return}
- let dt=last==null?0:Math.max(0,Math.min((ts-last)/1000,.066));last=ts;
- while(dt>1/90){update(1/90);dt-=1/90}
- update(dt);draw();requestAnimationFrame(frame);
+ if(last===null){last=ts;pending=0}
+ pending+=clamp((ts-last)/1000,0,.075);last=ts;
+ while(pending>=step){update(step);pending-=step}
+ draw();requestAnimationFrame(frame);
 }
 const tap=document.getElementById('tap'),restart=document.getElementById('restart');
 tap.addEventListener('pointerdown',e=>{e.preventDefault();release()});
