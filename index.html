@@ -78,15 +78,9 @@ function updateOpen(){
  clawOpen=openFrom+(openTo-openFrom)*ease(t);
 }
 function makeGift(){
- const idx=Math.floor(Math.random()*sprites.length),im=sprites[idx];
- const aspect=(im.naturalWidth||260)/(im.naturalHeight||180);
- // Uploaded present artwork keeps its original square / portrait / landscape proportions.
- // Vary the physical size slightly while retaining the exact image aspect ratio.
- let w=rand(158,190)*.80,h=w/aspect;
- const maxH=174*.80, maxW=190*.80;
- if(h>maxH){h=maxH;w=h*aspect}
- if(w>maxW){w=maxW;h=w/aspect}
- return {idx,im,w,h,x:360,y:390,angle:0,vx:0,vy:0,spin:0,landed:false,bounce:0};
+ const idx=Math.floor(Math.random()*4);
+ const w=150,h=146;
+ return {idx,im:sprites[idx],w,h,x:360,y:390,angle:0,vx:0,vy:0,spin:0,landed:false,bounce:0,mass:1.25,inertia:1.8};
 }
 
 function updateHUD(){scoreEl.textContent=placed.length;bestEl.textContent=best}
@@ -440,71 +434,73 @@ function getGiftExtrusion(im){
  q.globalCompositeOperation='source-over';
  cached=c;giftExtrusionCache.set(im,c);return c;
 }
-function drawGift(g){
- if(!g||!g.im.complete||!g.im.naturalWidth)return;
- ctx.save();
- // A gentle perspective convergence keeps the top of a tall stack slightly
- // farther away, while retaining the original world-space physics coordinates.
- const rise=Math.max(0,floorY-g.y);
- const perspective=Math.max(.86,1-rise/3400);
- const projectedX=360+(g.x-360)*perspective;
- ctx.translate(projectedX,g.y+cam);
- ctx.scale(perspective,perspective);
- // Slight oblique projection: vertical edges recede like the Tower Bloxx view.
- ctx.transform(1,0,.055,1,0,0);
- ctx.rotate(g.angle||0);
- const squash=1-Math.min(.12,g.compression||0);
- const w=g.w,h=g.h*squash;
- const x=-w/2,y=-h/2;
- const im=g.im;
- const depth=Math.max(18,Math.min(34,w*.17));
- const lift=depth*.48;
- const color=giftColor(g);
- const top=tintGiftColor(color,1.13);
- const side=tintGiftColor(color,.53);
- const sideDeep=tintGiftColor(color,.43);
- // Right side and upper plane are contiguous with the front artwork.
- // They are drawn first and extend slightly underneath its alpha contour,
- // so no hairline gaps or detached rectangular frames can appear.
- ctx.save();
- ctx.shadowColor='rgba(11,16,42,.22)';
- ctx.shadowBlur=10;
- ctx.shadowOffsetX=depth*.20;
- ctx.shadowOffsetY=depth*.22;
- ctx.beginPath();
- ctx.moveTo(x+w-1,y);
- ctx.lineTo(x+w+depth,y-lift);
- ctx.lineTo(x+w+depth,y+h-lift);
- ctx.lineTo(x+w-1,y+h);
- ctx.closePath();
- const sideGrad=ctx.createLinearGradient(x+w,y,x+w+depth,y);
- sideGrad.addColorStop(0,side);
- sideGrad.addColorStop(1,sideDeep);
- ctx.fillStyle=sideGrad;
- ctx.fill();
- ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
- ctx.beginPath();
- ctx.moveTo(x-1,y+1);
- ctx.lineTo(x+depth,y-lift);
- ctx.lineTo(x+w+depth,y-lift);
- ctx.lineTo(x+w+1,y+1);
- ctx.closePath();
- const topGrad=ctx.createLinearGradient(x,y-lift,x+w+depth,y+1);
- topGrad.addColorStop(0,tintGiftColor(color,1.20));
- topGrad.addColorStop(.62,top);
- topGrad.addColorStop(1,tintGiftColor(color,1.02));
- ctx.fillStyle=topGrad;
- ctx.fill();
- // Clean edge highlights emphasize solid, rounded 3D volume.
- ctx.lineWidth=2;
- ctx.strokeStyle='rgba(255,255,255,.22)';
- ctx.beginPath();ctx.moveTo(x+depth,y-lift);ctx.lineTo(x+w+depth,y-lift);ctx.lineTo(x+w+1,y+1);ctx.stroke();
- ctx.strokeStyle='rgba(8,17,38,.22)';
- ctx.beginPath();ctx.moveTo(x+w+1,y+1);ctx.lineTo(x+w+depth,y-lift);ctx.lineTo(x+w+depth,y+h-lift);ctx.stroke();
+
+const isoSheet=new Image();isoSheet.src='data:image/webp;base64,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';
+function drawCityBackground(){
+ // Bright, stylized city stage inspired by the Tower Bloxx camera.
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#80e5e0');sky.addColorStop(.52,'#c5eef0');sky.addColorStop(1,'#b7e7d0');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // Soft atmospheric glow behind the skyline.
+ const glow=ctx.createRadialGradient(355,515,30,355,515,520);glow.addColorStop(0,'rgba(255,255,231,.9)');glow.addColorStop(1,'rgba(255,255,231,0)');ctx.fillStyle=glow;ctx.fillRect(0,120,W,850);
+ // Distant skyline, with a light atmospheric fade.
+ const far=[[-25,310,115,530], [92,250,105,610], [205,350,100,475], [310,185,128,660], [455,270,112,555], [568,235,118,600], [674,345,95,490]];
+ for(let i=0;i<far.length;i++){const [x,y,w,h]=far[i];drawBuilding(x,y,w,h,i,true);}
+ // Mid skyline framing the tower.
+ const mid=[[-40,570,145,475],[93,490,120,530],[227,625,118,395],[374,495,135,525],[535,555,132,465],[670,610,90,410]];
+ for(let i=0;i<mid.length;i++){const [x,y,w,h]=mid[i];drawBuilding(x,y,w,h,i+8,false);}
+ // Ground plane moves with the tower so the stack sits in the same world.
+ ctx.save();ctx.translate(0,cam);
+ const ground=ctx.createLinearGradient(0,1030,0,1280);ground.addColorStop(0,'#8bcf72');ground.addColorStop(1,'#3d9e68');ctx.fillStyle=ground;ctx.fillRect(0,1030,W,250);
+ ctx.fillStyle='rgba(242,255,230,.24)';ctx.beginPath();ctx.moveTo(0,1070);ctx.lineTo(720,1040);ctx.lineTo(720,1085);ctx.lineTo(0,1120);ctx.fill();
+ // Pavement and planting island.
+ ctx.fillStyle='#d3d4b3';ctx.beginPath();ctx.moveTo(0,1152);ctx.lineTo(720,1126);ctx.lineTo(720,1190);ctx.lineTo(0,1217);ctx.fill();
+ ctx.fillStyle='#7fc86e';ctx.fillRect(0,1190,720,90);
+ // Sidewalk seams.
+ ctx.strokeStyle='rgba(75,116,94,.25)';ctx.lineWidth=3;for(let x=65;x<720;x+=118){ctx.beginPath();ctx.moveTo(x,1150);ctx.lineTo(x-18,1195);ctx.stroke();}
  ctx.restore();
- // The original front illustration and bow remain unchanged and sit flush
- // over the constructed top/right faces.
- ctx.drawImage(im,x,y,w,h);
+ // Trees in the lower foreground, outside the stack lane.
+ drawTree(105,1055,.98);drawTree(610,1072,1.08);drawTree(270,890,.65);drawTree(485,900,.7);
+ // Small city details.
+ ctx.strokeStyle='#6a6551';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,755);ctx.lineTo(720,785);ctx.stroke();
+ ctx.strokeStyle='#e3dfad';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,763);ctx.lineTo(720,793);ctx.stroke();
+ ctx.fillStyle='#f8f7de';for(let i=0;i<9;i++){const x=30+i*82;ctx.beginPath();ctx.arc(x,775+i*3.4,4,0,Math.PI*2);ctx.fill();}
+}
+function drawBuilding(x,y,w,h,id,far){
+ const d=far?12:18, top=y-h;
+ const base=['#9fc3c4','#a9babc','#81a9b0','#b8c8be','#86aeb3'][id%5];
+ ctx.save();ctx.globalAlpha=far?.53:.88;
+ // right-hand receding face
+ ctx.fillStyle='rgba(28,93,102,.30)';ctx.beginPath();ctx.moveTo(x+w,top+8);ctx.lineTo(x+w+d,top);ctx.lineTo(x+w+d,y-6);ctx.lineTo(x+w,y);ctx.closePath();ctx.fill();
+ const gr=ctx.createLinearGradient(x,top,x+w,y);gr.addColorStop(0,base);gr.addColorStop(1,'#628e9b');ctx.fillStyle=gr;ctx.fillRect(x,top,w,h);
+ ctx.fillStyle='rgba(240,255,241,.34)';ctx.fillRect(x+7,top+7,5,h-14);
+ const cols=Math.max(2,Math.floor(w/26)),rows=Math.max(4,Math.floor(h/42)),gap=5,ww=(w-18-(cols-1)*gap)/cols,hh=Math.min(25,(h-26-(rows-1)*gap)/rows);
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const wx=x+10+c*(ww+gap),wy=top+14+r*(hh+gap);
+  ctx.fillStyle=(r+c+id)%4===0?'#f4edca':'#b7e7df';ctx.fillRect(wx,wy,ww,hh);
+  ctx.fillStyle='rgba(34,100,111,.35)';ctx.fillRect(wx,wy+hh-3,ww,3);
+ }
+ ctx.strokeStyle='rgba(44,94,100,.28)';ctx.lineWidth=3;ctx.strokeRect(x,top,w,h);
+ ctx.restore();
+}
+function drawTree(x,y,scale){
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ ctx.fillStyle='#80502e';ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-4,-100);ctx.lineTo(10,-100);ctx.lineTo(18,0);ctx.closePath();ctx.fill();
+ const blobs=[[-24,-116,47,56], [18,-135,56,68],[-2,-178,50,55],[42,-96,38,46]];
+ for(const [dx,dy,rx,ry] of blobs){const g=ctx.createRadialGradient(dx-15,dy-18,5,dx,dy,ry);g.addColorStop(0,'#b6ed78');g.addColorStop(.5,'#63c94d');g.addColorStop(1,'#248b4d');ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(dx,dy,rx,ry,0,0,Math.PI*2);ctx.fill();}
+ ctx.restore();
+}
+function drawGift(g){
+ if(!g||!isoSheet.complete||!isoSheet.naturalWidth)return;
+ const cell=128,variant=((g.idx||0)%4),sx=(variant%2)*cell,sy=Math.floor(variant/2)*cell;
+ const size=Math.max(g.w||150,g.h||145)*1.16;
+ ctx.save();
+ ctx.translate(g.x,g.y+cam);
+ ctx.rotate(g.angle||0);
+ // Exact isometric 3D gift artwork: complete top, front and side planes
+ // are part of one continuous solid box, not separately drawn side strips.
+ ctx.shadowColor='rgba(10,30,45,.32)';
+ ctx.shadowBlur=16;
+ ctx.shadowOffsetY=9;
+ ctx.drawImage(isoSheet,sx,sy,cell,cell,-size/2,-size/2,size,size);
  ctx.restore();
 }
 function drawClaw(){
@@ -537,44 +533,21 @@ function drawClaw(){
 
 function draw(){
  ctx.clearRect(0,0,W,H);
- if(bg.complete&&bg.naturalWidth){
-   // Initial viewport is the complete user-provided 9:16 winter image, from the purple sky
-   // at the top through the entire snowfield at the bottom. The extended space artwork
-   // remains above it and is revealed only when the camera scrolls upward.
-   const initialCropY=1161; // exact start of the complete 9:16 initial image inside the extended background
-   const bgScale=H/(bg.naturalHeight-initialCropY);
-   bgDrawHeight=bg.naturalHeight*bgScale;
-   const bgDrawWidth=bg.naturalWidth*bgScale;
-   bgBaseY=-initialCropY*bgScale;
-   ctx.drawImage(bg,(W-bgDrawWidth)/2,bgBaseY+cam,bgDrawWidth,bgDrawHeight);
- }
- ctx.save();ctx.globalAlpha=.18;
- const grad=ctx.createRadialGradient(360,1110+cam,10,360,1110+cam,380);
- grad.addColorStop(0,'#fff');grad.addColorStop(1,'#d6c8ff00');ctx.fillStyle=grad;ctx.fillRect(0,800,W,480);ctx.restore();
- // Tower Bloxx-inspired tower sway: the whole settled stack leans as one
- // structure. Sway grows gradually with height and remains smooth; gifts do not
- // wobble independently or drift relative to one another.
+ drawCityBackground();
+ // Settled tower shares one subtle lean, just as in Tower Bloxx.
  if(placed.length){
-   const base=placed[0];
-   const towerHeight=Math.max(0,base.y-getTop());
+   const base=placed[0],towerHeight=Math.max(0,base.y-getTop());
    const heightFactor=Math.min(1.8,towerHeight/900);
-   const towerSway=Math.sin(time*1.35)*Math.min(.055,.008+heightFactor*.026);
-   ctx.save();
-   ctx.translate(base.x,base.y+cam);
-   ctx.rotate(towerSway);
-   ctx.translate(-base.x,-(base.y+cam));
+   const towerSway=Math.sin(time*1.1)*Math.min(.055,.008+heightFactor*.026);
+   ctx.save();ctx.translate(base.x,base.y+cam);ctx.rotate(towerSway);ctx.translate(-base.x,-(base.y+cam));
    for(const g of placed)drawGift(g);
    ctx.restore();
  }
  for(const g of falling)drawGift(g);
- if(state==='over'){
-   for(const g of collapseParts)drawGift(g);
- }
- // Draw the gift beneath the metal fingers so the claw visibly grips its upper sides.
- // It remains locked to the claw through the opening animation until release.
+ if(state==='over')for(const g of collapseParts)drawGift(g);
+ // Active 3D present remains centered beneath the holiday crane until release.
  if(active&&(state==='ready'||state==='opening')){
-   ctx.save();ctx.translate(360,0);ctx.rotate(sway);ctx.translate(-360,0);
-   drawGift(active);ctx.restore();
+   ctx.save();ctx.translate(360,0);ctx.rotate(sway);ctx.translate(-360,0);drawGift(active);ctx.restore();
  }
  drawClaw();
 }
