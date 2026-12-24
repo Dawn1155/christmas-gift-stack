@@ -80,7 +80,7 @@ function updateOpen(){
 function makeGift(){
  const idx=Math.floor(Math.random()*4);
  const w=150,h=146;
- return {idx,im:sprites[idx],w,h,x:360,y:390,angle:0,vx:0,vy:0,spin:0,landed:false,bounce:0,mass:1.25,inertia:1.8};
+ return {idx,w,h,x:360,y:390,angle:0,vx:0,vy:0,spin:0,landed:false,bounce:0,mass:1.25,inertia:1.8};
 }
 
 function updateHUD(){scoreEl.textContent=placed.length;bestEl.textContent=best}
@@ -484,8 +484,6 @@ function drawGift(g){
  ctx.shadowColor='rgba(10,15,35,.25)';ctx.shadowBlur=13;ctx.shadowOffsetY=8;
  if(isoSheet.complete&&isoSheet.naturalWidth>=320){
    ctx.drawImage(isoSheet,sx,sy,cell,cell,-size/2,-size/2,size,size);
- } else if(g.im&&g.im.complete&&g.im.naturalWidth){
-   ctx.drawImage(g.im,-size/2,-size/2,size,size);
  } else {
    const colors=['#bf202a','#167333','#c2212a','#e9d9b4'];
    ctx.fillStyle=colors[variant];ctx.fillRect(-size/2,-size/2,size,size);
