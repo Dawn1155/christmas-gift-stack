@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v62</title>
+<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v63</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10052f;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:manipulation}
 body{display:flex;align-items:center;justify-content:center}
@@ -170,27 +170,143 @@ function drawGift(g){
  if(y>H+165||y< -170)return;
  ctx.save();ctx.translate(g.x,y);ctx.rotate(g.angle);drawBox(g.idx,g.yaw);ctx.restore();
 }
-function drawClaw(yaw){
- const sw=claw.naturalWidth,sh=claw.naturalHeight;
- const width=lid*(Math.cos(yaw)+Math.abs(Math.sin(yaw)));
- const grip=Math.max(0,(width-lid)/191);
- const a=grip+clawOpen*(.63-grip);
- ctx.save();ctx.translate(W/2,0);ctx.rotate(sway);ctx.scale(.80,.80);ctx.translate(-sw/2,0);
- for(const dir of [1,-1]){
-  const hinge=dir===1?37:sw-35,sx=dir===1?0:sw-84;
-  ctx.save();ctx.translate(hinge,316);ctx.rotate(dir*a);
-  ctx.drawImage(claw,sx+5,330,74,sh-330,sx+5-hinge,14,74,sh-330);ctx.restore();
+
+// Coordinates are in the original claw artwork's scale. The shaft and
+// wrist share a Y axis with the box. Positive Z points toward the camera.
+const clawScale=.8;
+function clawRig(yaw,open){
+ const c=Math.cos(yaw),s=Math.sin(yaw),k=depthScale;
+ function point(x,y,z=0){return [x*c+z*s,y+(z*c-x*s)*k]}
+ // A texture on the front plane of an articulated component.
+ function face(origin,angle=0){
+  ctx.translate(origin[0],origin[1]);ctx.transform(c,-s*k,0,1,0,0);
+  if(angle)ctx.rotate(angle);
  }
- // White backing under the transparent highlights of the original claw.
- const light=ctx.createRadialGradient(256,185,2,253,190,19);
- light.addColorStop(0,'#fff');light.addColorStop(1,'#ddd9ed');
- ctx.fillStyle=light;ctx.beginPath();ctx.arc(253,190,17,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#f9f7ff';ctx.beginPath();ctx.moveTo(214,264);ctx.lineTo(237,248);ctx.lineTo(263,266);ctx.lineTo(242,287);ctx.lineTo(221,277);ctx.fill();
- ctx.drawImage(claw,0,0,sw,344,0,0,sw,344);
- ctx.restore();
+ function gradient(x0,y0,x1,y1,stops){
+  const g=ctx.createLinearGradient(x0,y0,x1,y1);
+  stops.forEach((v,i)=>g.addColorStop(i/(stops.length-1),v));return g;
+ }
+ function polygon(points,color){
+  ctx.beginPath();ctx.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
+  ctx.closePath();ctx.fillStyle=color;ctx.fill();
+ }
+ const steel=['#4a465e','#b2b6d0','#fffefa','#b9c5e1','#6a708a','#39344e','#81748b'];
+ const gold=['#fffacc','#ffca58','#f09018','#952b0d','#ec9724'];
+ function shell(){
+  // Extruded gold housing with a red inset and the original screw face.
+  const z=24,b=-16;
+  const vertices=[[-58,177],[53,177],[73,204],[73,234],[36,281],[16,289],[-34,289],[-79,235],[-79,205]];
+  const front=vertices.map(([x,y])=>point(x,y,z)),rear=vertices.map(([x,y])=>point(x,y,b));
+  polygon(rear,'#8d300d');
+  const nearSide=s>0?-1:1;
+  for(let i=0;i<vertices.length;i++){
+   const j=(i+1)%vertices.length;
+   const a=front[i],d=front[j],u=rear[i],v=rear[j];
+   if((d[0]-a[0])*(u[1]-a[1])-(d[1]-a[1])*(u[0]-a[0])>=0)continue;
+   polygon([a,d,v,u],gradient(u[0],u[1],a[0],a[1],gold));
+  }
+  if(s!==0){
+   const x=nearSide===1?72:-80;
+   const side=[point(x,206,-11),point(x,206,18),point(x,232,18),point(x,232,-11)];
+   polygon(side,gradient(0,side[0][1],0,side[2][1],['#a72a0d','#ff3726','#ab0b11']));
+  }
+
+
+  ctx.save();face(point(0,-k*z,z));
+  ctx.beginPath();ctx.moveTo(-82,211);ctx.lineTo(-61,184);ctx.lineTo(-15,177);
+  ctx.lineTo(57,189);ctx.lineTo(76,214);ctx.lineTo(76,247);ctx.lineTo(36,295);
+  ctx.lineTo(16,304);ctx.lineTo(-42,304);ctx.lineTo(-82,247);ctx.closePath();ctx.clip();
+  ctx.drawImage(claw,80,176,162,131,-84,176,162,131);
+  ctx.restore();
+  // Round cap with a single continuous texture from brim to pom-pom.
+  ctx.save();ctx.transform(.77+.23*c,-.21*s,0,1,10*s,-2);
+  ctx.beginPath();ctx.moveTo(-70,105);ctx.lineTo(116,105);ctx.lineTo(116,220);
+  ctx.lineTo(69,220);ctx.lineTo(69,200);ctx.lineTo(58,212);
+  ctx.bezierCurveTo(29,193,-19,182,-61,190);ctx.lineTo(-70,185);ctx.closePath();ctx.clip();
+  const white=ctx.createRadialGradient(92,184,1,89,190,18.5);
+  white.addColorStop(0,'#fff');white.addColorStop(.66,'#fbf6ff');white.addColorStop(1,'#c0b1cd');
+  ctx.fillStyle=white;ctx.beginPath();ctx.arc(89,190,17.6,0,2*Math.PI);ctx.fill();
+  ctx.drawImage(claw,94,105,182,110,-70,105,182,110);
+  ctx.restore();
+ }
+ // A red-and-white sleeve around the rotating shoulder shaft, built
+ // between the same endpoints as the wrist and the finger hinge.
+ function shoulder(dir){
+  const a=point(52*dir,254,0),b=point(129*dir,316,0);
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  ctx.save();ctx.translate(...a);
+  ctx.transform(dx/len,dy/len,-dir*dy/len,dir*dx/len,0,0);
+  const r=25,curve=9+8*dir*s;
+  const red=gradient(0,-r,0,r,['#ff8372','#fe231b','#ba0209','#8b0007','#f13422']);
+  const white=gradient(0,-r,0,r,['#ffffff','#fffafa','#e6e0ec','#a7a2bc','#f7efdc']);
+  ctx.fillStyle=red;ctx.fillRect(0,-r,len,2*r);
+  for(const pos of [.16,.56]){
+   const start=pos*len,end=start+.21*len;
+   ctx.beginPath();ctx.moveTo(start,-r);ctx.quadraticCurveTo(start-curve,0,start,r);
+   ctx.lineTo(end,r);ctx.quadraticCurveTo(end-curve,0,end,-r);ctx.closePath();
+   ctx.fillStyle=white;ctx.fill();
+  }
+  ctx.fillStyle=gradient(0,-r,0,r,['#ffffef20','#fff9f766','#ffffff00','#00052514','#34122c44']);
+  ctx.fillRect(0,-r,len,2*r);ctx.restore();
+ }
+ function blade(dir){
+  const x=129*dir,y=316,angle=-dir*open*.68;
+  const hinge=point(x,y),cs=Math.cos(angle),sn=Math.sin(angle);
+  // Construct the solid curved finger around the original hinge pin.
+  const coords=[[ -22,6],[-17,43],[-23,75],[-42,102],[-48,112],[-44,119],[-37,119],[-19,102],[-4,82],[10,60],[21,25],[22,7]];
+  function sectionAt(z){
+   return coords.map(([u,v])=>point(x+u*dir*cs-v*sn,y+u*dir*sn+v*cs,z));
+  }
+  const rear=sectionAt(-11),front=sectionAt(9);
+  const edge=gradient(0,hinge[1],0,hinge[1]+122,steel);
+  polygon(rear,edge);
+  for(let i=0;i<coords.length;i++){
+   const j=(i+1)%coords.length;
+   polygon([rear[i],front[i],front[j],rear[j]],edge);
+  }
+  polygon(front,edge);
+  ctx.save();face(point(x,y,9),angle);
+  const start=dir<0?3:246,original=dir<0?37:293;
+  ctx.drawImage(claw,start,330,79,112,start-original,14,79,112);
+  ctx.restore();
+ }
+ function hinge(dir){
+  const x=129*dir,y=316,r=31;
+  for(const z of [-12,-4,4,12]){
+   ctx.save();face(point(x,y,z));
+   ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+   ctx.fillStyle=gradient(-r,-r*.5,r,r*.5,steel);ctx.fill();
+   if(z===12){
+    ctx.clip();
+    ctx.drawImage(claw,dir<0?6:262,285,62,62,-31,-31,62,62);
+   }
+   ctx.restore();
+  }
+ }
+ const back=s>=0?1:-1;
+ function layer(near){
+  const dir=near?-back:back;
+  ctx.save();ctx.translate(W/2,0);ctx.rotate(sway);ctx.scale(clawScale,clawScale);
+  if(!near){
+   ctx.drawImage(claw,142,0,43,104,-22,0,43,134);
+   shoulder(-1);shoulder(1);
+   blade(dir);hinge(dir);
+   if(Math.abs(s)<.24){blade(-dir);hinge(-dir)}
+   shell();
+  }else{
+   // At a head-on view both tips meet the lid edge. Gradually expose
+   // the closer finger as that edge rotates toward the viewer.
+   if(Math.abs(s)<.24){
+    const edge=(c-Math.abs(s))*lid/(2*clawScale);
+    ctx.beginPath();ctx.rect(dir*edge,0,dir*300,600);ctx.clip();
+   }
+   blade(dir);hinge(dir);
+  }
+  ctx.restore();
+ }
+ return {layer,point};
 }
-
-
 
 // Contacts use the box footprint in the plane of the swing. The depth
 // visible on the top and side is rendered separately by drawBox.
@@ -474,7 +590,7 @@ function collapse(g,fault){
  state='over';collapseTimer=0;
  document.getElementById('endTitle').textContent=fault?'禮物塔倒塌了！':'禮物掉下去了！';
  collapseParts=placed.map(towerPose).concat(g);
- roundEnd=3.55+Math.min(2.4,cam/1350);
+ roundEnd=1.2+Math.min(.4,cam/3000);
  if(fault){
   // Only the unsupported span initially turns. Its lever arm and moment of
   // inertia convert the incoming momentum to rotation around the failed edge.
@@ -526,7 +642,9 @@ function land(g){
 }
 function update(dt){
  time+=dt;
- if(state==='result')return;
+ if(state==='result'){
+  collapseTimer+=dt;rubbleStep(dt);return;
+ }
  updateSwing(dt);
  if(state==='over'){
   collapseTimer+=dt;rubbleStep(dt);
@@ -561,21 +679,22 @@ function draw(){
  if(falling&&!placed.length)groundShadow(falling);
  for(const g of collapseParts)groundShadow(g);
  for(const g of placed)drawGift(towerPose(g));
+ const yaw=heldYaw(),rig=clawRig(yaw,clawOpen);
+ rig.layer(false);
  if(falling)drawGift(state==='seating'?towerPose(falling):falling);
  for(const g of collapseParts)drawGift(g);
- const yaw=heldYaw();
  if(active){
   ctx.save();ctx.translate(W/2,0);ctx.rotate(sway);ctx.translate(0,HOLD_SCREEN_Y);
   drawBox(active.idx,yaw);ctx.restore();
  }
- drawClaw(yaw);
+ rig.layer(true);
 }
 
 // Use identical physics steps on phones and high refresh displays.
 const step=1/180;
 let pending=0;
 function frame(ts){
- if(state==='result'){last=null;requestAnimationFrame(frame);return}
+ if(state==='result'&&collapseTimer>roundEnd+2.4){last=null;requestAnimationFrame(frame);return}
  if(last===null){last=ts;pending=0}
  pending+=clamp((ts-last)/1000,0,.075);last=ts;
  while(pending>=step){update(step);pending-=step}
