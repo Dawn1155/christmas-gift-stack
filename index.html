@@ -443,33 +443,67 @@ function getGiftExtrusion(im){
 function drawGift(g){
  if(!g||!g.im.complete||!g.im.naturalWidth)return;
  ctx.save();
- ctx.translate(g.x,g.y+cam);
+ // A gentle perspective convergence keeps the top of a tall stack slightly
+ // farther away, while retaining the original world-space physics coordinates.
+ const rise=Math.max(0,floorY-g.y);
+ const perspective=Math.max(.86,1-rise/3400);
+ const projectedX=360+(g.x-360)*perspective;
+ ctx.translate(projectedX,g.y+cam);
+ ctx.scale(perspective,perspective);
+ // Slight oblique projection: vertical edges recede like the Tower Bloxx view.
+ ctx.transform(1,0,.055,1,0,0);
  ctx.rotate(g.angle||0);
  const squash=1-Math.min(.12,g.compression||0);
  const w=g.w,h=g.h*squash;
- const d=Math.max(7,Math.min(16,Math.min(w,h)*.07));
- const rise=d*.48;
  const x=-w/2,y=-h/2;
  const im=g.im;
- const side=getGiftExtrusion(im);
-
- // Build thickness by extruding the complete alpha silhouette in short steps.
- // Every layer uses the same contour as the front artwork, avoiding torn,
- // rectangular or detached edges around irregular gift shapes.
- const steps=Math.max(3,Math.ceil(d/2));
- for(let i=steps;i>=1;i--){
-   const t=i/steps;
-   ctx.drawImage(side,
-     x+d*t,y-rise*t,w,h);
- }
- // A narrow soft contact shade makes the side thickness read as a solid body.
+ const depth=Math.max(18,Math.min(34,w*.17));
+ const lift=depth*.48;
+ const color=giftColor(g);
+ const top=tintGiftColor(color,1.13);
+ const side=tintGiftColor(color,.53);
+ const sideDeep=tintGiftColor(color,.43);
+ // Right side and upper plane are contiguous with the front artwork.
+ // They are drawn first and extend slightly underneath its alpha contour,
+ // so no hairline gaps or detached rectangular frames can appear.
  ctx.save();
- ctx.globalCompositeOperation='destination-over';
- ctx.fillStyle='rgba(12,18,35,.10)';
- ctx.fillRect(x+d*.45,y-rise*.45,w,h);
+ ctx.shadowColor='rgba(11,16,42,.22)';
+ ctx.shadowBlur=10;
+ ctx.shadowOffsetX=depth*.20;
+ ctx.shadowOffsetY=depth*.22;
+ ctx.beginPath();
+ ctx.moveTo(x+w-1,y);
+ ctx.lineTo(x+w+depth,y-lift);
+ ctx.lineTo(x+w+depth,y+h-lift);
+ ctx.lineTo(x+w-1,y+h);
+ ctx.closePath();
+ const sideGrad=ctx.createLinearGradient(x+w,y,x+w+depth,y);
+ sideGrad.addColorStop(0,side);
+ sideGrad.addColorStop(1,sideDeep);
+ ctx.fillStyle=sideGrad;
+ ctx.fill();
+ ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
+ ctx.beginPath();
+ ctx.moveTo(x-1,y+1);
+ ctx.lineTo(x+depth,y-lift);
+ ctx.lineTo(x+w+depth,y-lift);
+ ctx.lineTo(x+w+1,y+1);
+ ctx.closePath();
+ const topGrad=ctx.createLinearGradient(x,y-lift,x+w+depth,y+1);
+ topGrad.addColorStop(0,tintGiftColor(color,1.20));
+ topGrad.addColorStop(.62,top);
+ topGrad.addColorStop(1,tintGiftColor(color,1.02));
+ ctx.fillStyle=topGrad;
+ ctx.fill();
+ // Clean edge highlights emphasize solid, rounded 3D volume.
+ ctx.lineWidth=2;
+ ctx.strokeStyle='rgba(255,255,255,.22)';
+ ctx.beginPath();ctx.moveTo(x+depth,y-lift);ctx.lineTo(x+w+depth,y-lift);ctx.lineTo(x+w+1,y+1);ctx.stroke();
+ ctx.strokeStyle='rgba(8,17,38,.22)';
+ ctx.beginPath();ctx.moveTo(x+w+1,y+1);ctx.lineTo(x+w+depth,y-lift);ctx.lineTo(x+w+depth,y+h-lift);ctx.stroke();
  ctx.restore();
-
- // Front artwork, including its bow, remains untouched and in its original position.
+ // The original front illustration and bow remain unchanged and sit flush
+ // over the constructed top/right faces.
  ctx.drawImage(im,x,y,w,h);
  ctx.restore();
 }
