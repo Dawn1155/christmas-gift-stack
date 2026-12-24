@@ -467,7 +467,7 @@ function drawCityBackground(){
 function drawBuilding(x,y,w,h,id,far){
  const d=far?12:18, top=y-h;
  const base=['#9fc3c4','#a9babc','#81a9b0','#b8c8be','#86aeb3'][id%5];
- ctx.save();ctx.globalAlpha=far?.53:.88;
+ ctx.save();ctx.globalAlpha=far ? 0.53 : 0.88;
  // right-hand receding face
  ctx.fillStyle='rgba(28,93,102,.30)';ctx.beginPath();ctx.moveTo(x+w,top+8);ctx.lineTo(x+w+d,top);ctx.lineTo(x+w+d,y-6);ctx.lineTo(x+w,y);ctx.closePath();ctx.fill();
  const gr=ctx.createLinearGradient(x,top,x+w,y);gr.addColorStop(0,base);gr.addColorStop(1,'#628e9b');ctx.fillStyle=gr;ctx.fillRect(x,top,w,h);
