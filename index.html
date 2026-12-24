@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v61</title>
+<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v62</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10052f;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:manipulation}
 body{display:flex;align-items:center;justify-content:center}
@@ -191,6 +191,7 @@ function drawClaw(yaw){
 }
 
 
+
 // Contacts use the box footprint in the plane of the swing. The depth
 // visible on the top and side is rendered separately by drawBox.
 const gravity=2260;
@@ -352,6 +353,7 @@ function heldYaw(){return Math.max(-Math.PI/4,Math.min(Math.PI/4,-sway*2.21))}
 function reset(){
  placed=[];collapseParts=[];falling=null;cam=camTarget=0;state='ready';
  phase=sway=time=clawOpen=collapseTimer=0;swingLevel=1;fallTime=0;last=null;
+ towerPhase=towerTilt=towerGain=towerRate=0;
  active=makeGift();animateOpen(0,.01);
  overlay.style.display='none';hint.classList.remove('hide');hud();
 }
@@ -392,6 +394,39 @@ function topEdge(){
  if(!placed.length)return floorY;
  return getTop()-lid*depthScale*.5*(placed[placed.length-1].w/base);
 }
+// Keep the base planted. Boxes above it share a moving frame at its lid.
+// Phase and gain are continuous even as another level is added.
+let towerPhase=0,towerTilt=0,towerGain=0,towerRate=0;
+const pivotY=floorY-baseDepth-boxH;
+function towerArc(n){
+ if(n<2)return 0;
+ const height=(n-1)*boxH;
+ const lean=.075*(1-Math.exp(-(n-1)/4));
+ return Math.asin(118*Math.tanh(height*lean/118)/height);
+}
+function updateTower(dt){
+ const n=placed.length;
+ if(n<2||dt<=0)return;
+ const previousTilt=towerTilt;
+ towerPhase+=dt*(1.43+.54*Math.exp(-(n-2)/8));
+ towerGain+=(towerArc(n)-towerGain)*(-Math.expm1(-dt*5));
+ towerTilt=towerGain*Math.sin(towerPhase);
+ towerRate=(towerTilt-previousTilt)/dt;
+}
+function rotatePoint(x,y,angle){
+ const px=placed[0].x,c=Math.cos(angle),s=Math.sin(angle);
+ return {x:px+(x-px)*c-(y-pivotY)*s,y:pivotY+(x-px)*s+(y-pivotY)*c};
+}
+function towerPose(g){
+ if(!towerTilt||g===placed[0])return g;
+ const p=rotatePoint(g.x,g.y,towerTilt);
+ return {...g,x:p.x,y:p.y,angle:g.angle+towerTilt};
+}
+function localPose(g){
+ if(!towerTilt)return g;
+ const p=rotatePoint(g.x,g.y,-towerTilt);
+ return {...g,x:p.x,y:p.y,angle:g.angle-towerTilt};
+}
 function supportFailure(g,endX){
  // Check the combined load on each overlapping pair of faces.
  let mass=g.mass,xmass=g.mass*endX,upperX=endX,upperW=g.w;
@@ -412,22 +447,33 @@ function drop(dt){
  const g=falling,p=placed[placed.length-1];
  g.x+=g.vx*dt;g.y+=g.vy*dt+.5*gravity*dt*dt;g.vy+=gravity*dt;
  // Orientation remains untouched for the entire free flight.
- const hit=touchPoint(g,p);
+ // Match the moving lid at impact, leaving the airborne path in world space.
+ const local=localPose(g),hit=touchPoint(local,p);
  if(!hit){
-  const reach=.5*(g.h*Math.cos(g.angle)+g.w*Math.abs(Math.sin(g.angle)));
-  if(g.y+reach>=getTop())collapse(g,null);
+  const reach=.5*(g.h*Math.cos(local.angle)+g.w*Math.abs(Math.sin(local.angle)));
+  if(local.y+reach>=getTop())collapse(g,null);
   return;
  }
- if(g.y+hit.depth<hit.y)return;
- g.y=hit.y-hit.depth;
+ if(local.y+hit.depth<hit.y)return;
+ local.y=hit.y-hit.depth;
  const fault=supportFailure(g,hit.x-hit.u);
- if(fault){collapse(g,fault);return}
- startSeat(g,hit);
+ if(fault){
+  if(towerTilt)Object.assign(fault,rotatePoint(fault.x,fault.y,towerTilt));
+  collapse(towerPose(local),fault);return;
+ }
+ if(placed.length>1){
+  const c=Math.cos(towerTilt),s=Math.sin(towerTilt);
+  const vx=g.vx,vy=g.vy;
+  local.vx=vx*c+vy*s+towerRate*(local.y-pivotY);
+  local.vy=vy*c-vx*s-towerRate*(local.x-placed[0].x);
+ }
+ falling=local;
+ startSeat(local,hit);
 }
 function collapse(g,fault){
  state='over';collapseTimer=0;
  document.getElementById('endTitle').textContent=fault?'禮物塔倒塌了！':'禮物掉下去了！';
- collapseParts=placed.concat(g);
+ collapseParts=placed.map(towerPose).concat(g);
  roundEnd=3.55+Math.min(2.4,cam/1350);
  if(fault){
   // Only the unsupported span initially turns. Its lever arm and moment of
@@ -449,14 +495,20 @@ function collapse(g,fault){
   // The off-centre impact loads the stack through its outer foot.
   // Rotate the supporting span as a unit before contacts shear it apart.
   const lower=placed[0],arm=lower.x+dir*lower.w/2;
-  const floor=floorY-baseDepth,rise=floor-placed[i].y;
+  const floor=floorY-baseDepth,rise=floor-collapseParts[i].y;
   const tip=i===0?0:dir*Math.min(3.55,(505+.085*impact)/(rise+12));
   for(let j=0;j<=i;j++){
-   const b=placed[j],force=impact*Math.exp(-(i-j)*.85);
+   const b=collapseParts[j],force=impact*Math.exp(-(i-j)*.85);
    b.vx=tip*(floor-b.y) - (i>0 ? dir*65 : 0);
    b.vy=tip*(b.x-arm)+force*.072;
    b.spin=tip+dir*force*.00045;
   }
+ }
+ // Continue from the actual lean and momentum instead of rewinding upright.
+ for(let i=1;i<placed.length;i++){
+  const b=collapseParts[i];
+  b.vx-=towerRate*(b.y-pivotY);b.vy+=towerRate*(b.x-placed[0].x);
+  b.spin+=towerRate;
  }
  initBounds();
  placed=[];falling=null;active=null;
@@ -487,6 +539,7 @@ function update(dt){
   }
   return;
  }
+ updateTower(dt);
  cam+=(camTarget-cam)*(-Math.expm1(-dt*2));
  if(state==='falling')drop(dt);
  else if(state==='seating')seat(falling,dt);
@@ -507,8 +560,8 @@ function draw(){
  if(placed.length)groundShadow(placed[0]);
  if(falling&&!placed.length)groundShadow(falling);
  for(const g of collapseParts)groundShadow(g);
- for(const g of placed)drawGift(g);
- if(falling)drawGift(falling);
+ for(const g of placed)drawGift(towerPose(g));
+ if(falling)drawGift(state==='seating'?towerPose(falling):falling);
  for(const g of collapseParts)drawGift(g);
  const yaw=heldYaw();
  if(active){
