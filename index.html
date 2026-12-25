@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#230951">
-<title>聖誕禮物疊疊樂 · v69</title>
+<title>聖誕禮物疊疊樂 · v70</title>
 <style>*{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#120833;color:white;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif}
 body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 80%,#2a529c95,transparent 68%),radial-gradient(ellipse at 50% 0%,#573397,#1e1146 62%,#0b0928)}
@@ -272,12 +272,54 @@ function gallop(a){
  d.save();d.clip(new Path2D('M0 0 H660 V330 H310 V270 L267 231 Q251 260 230 264 L193 255 Q166 269 117 269 Q100 268 91 241 L93 219 L0 209Z'));d.drawImage(sled,0,0);d.restore();
 }
 function scrollY(){return Math.min(18160,cam<=1100?cam:1100+(cam-1100)*.86)}
+const curtains=[0,1].map(k=>{
+ const c=surface(960,640),a=c.getContext('2d');
+ for(let x=0;x<960;x++){
+ const u=x/960, y=320-103*Math.cos(u*6.45+.1)+15*Math.sin(17*u)+9*Math.sin(30*u)+k*(94+33*Math.sin(u*10));
+ const h=(k?97:155)*(1+.15*Math.sin(x*.14)+.08*Math.cos(x*.57)+.18*Math.sin(u*24));
+ const g=a.createLinearGradient(0,y-h,0,y+h*.48);
+ const tone=k?'181,121,255':'30,240,221';
+ for(const [p,v] of [[0,0],[.39,.08],[.59,.34],[.672,.86],[.71,.35],[.86,.08],[1,0]])g.addColorStop(p,'rgba('+((p===.672)?(k?'252,203,255':'162,255,237'):tone)+','+v+')');
+ a.globalAlpha=(.72+.16*Math.cos(x*.23)+.1*Math.sin(x*.89))*(.58+.42*Math.cos(u*13+k*3));
+ a.fillStyle=g;a.fillRect(x,y-h,1,h*1.48);
+ }
+ return c;
+});
+const skySigns=[
+'M48 97 Q28 93 34 68 Q36 52 49 51 Q70 9 108 25 Q141 32 151 65 M144 66 A12 12 0 1 0 164 80 A12 12 0 1 0 144 66 M47 54 Q87 43 137 65 Q145 70 137 83 Q87 64 36 75 M46 78 Q41 110 60 122 Q61 149 101 162 Q144 137 142 107 L132 83 M62 86 l4 1 M108 91 l4 1 M88 102 Q73 89 56 108 Q71 120 88 105 Q101 126 123 112 Q103 93 88 102 M78 124 Q87 132 98 126',
+'M54 59 L132 47 M68 55 L62 22 L110 14 L118 49 M66 59 Q48 82 75 99 L119 94 Q138 73 115 51 M75 99 Q62 108 72 114 L122 108 Q130 101 119 94 M71 115 C13 189 185 184 121 109 M61 127 L32 106 L30 92 M32 106 L17 107 M135 124 L164 96 L176 94 M164 96 L165 83 M80 72 h1 M105 69 h1 M94 76 l20 3 -20 4 M95 129 h1 M96 146 h1'
+].map((path,i)=>{
+ const c=surface(194,190),q=c.getContext('2d');q.lineWidth=3;q.lineCap='round';q.lineJoin='round';q.strokeStyle=i?'#a1fff5':'#e2c4ff';q.shadowColor=q.strokeStyle;
+ for(const blur of [14,5]){q.shadowBlur=blur;q.stroke(new Path2D(path))}
+ return c;
+});
+function winterSky(rise,t){
+ const opacity=clamp((rise-390)/700,0,1)*clamp((15800-rise)/1900,0,1);
+ if(!opacity)return;
+ ctx.save();ctx.globalCompositeOperation='screen';
+ const pos=rise*.86;
+ for(let i=Math.floor(pos/1080)-1;i<=Math.floor(pos/1080)+1;i++){
+ const y=pos-i*1080+50,phase=t*.19+i*4;
+ ctx.save();ctx.translate(i%2?W:0,y);ctx.scale(i%2?-1:1,1);
+ for(let k=0;k<2;k++){
+ ctx.globalAlpha=opacity*(.53+.38*clamp((2800-rise)/850,0,1))*(.88+.12*Math.cos(phase+k));
+ ctx.drawImage(curtains[k],-120+91*Math.sin(phase+k*.75),22*Math.sin(phase*1.3+k));
+ }
+ ctx.restore();
+ const sign=i%2?1:0;
+ ctx.globalAlpha=opacity*(.19+.06*Math.cos(phase*1.8));
+ ctx.drawImage(skySigns[sign],sign?510:39,y+494+12*Math.sin(phase),172,168);
+ }
+ ctx.restore();
+}
+// Atmospheric layers
 function drawBackground(){
  const rise=scrollY(),top=Math.round(rise)+H-19440;
  panels.forEach((im,i)=>{
  const y=top+3240*i;
  if(y<H&&y+3240>0)ctx.drawImage(im,0,y);
  });
+ winterSky(rise,winterClock);
  const t=winterClock,fade=1-clamp((rise-15800)/2000,0,1);
  if(fade>0){
  ctx.save();ctx.globalCompositeOperation='screen';
