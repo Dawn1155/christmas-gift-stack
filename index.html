@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#230951">
-<title>聖誕禮物疊疊樂 · v66</title>
+<title>聖誕禮物疊疊樂 · v68</title>
 <style>*{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#120833;color:white;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif}
 body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 80%,#2a529c95,transparent 68%),radial-gradient(ellipse at 50% 0%,#573397,#1e1146 62%,#0b0928)}
@@ -236,13 +236,51 @@ function prepareSky(){
  const still=surface(W,H);still.getContext('2d').drawImage(panels[5],0,H-3240);
  document.body.style.setProperty('--village','url("'+still.toDataURL('image/webp')+'")');
 }
+const deer=surface(660,330),ribbon=surface(960,350);
+function makeWinter(){
+ const a=ribbon.getContext('2d');
+ for(let i=0;i<960;i++){
+  let y=209+61*Math.sin(i*.0065)+27*Math.cos(i*.012),h=130+31*Math.sin(i*.014)+9*Math.sin(i*.17);
+  let g=a.createLinearGradient(0,y-h,0,y+24);
+  let color=i<500?'100,255,228':'165,140,255';
+  for(const [u,v] of [[0,0],[.55,.065],[.8,.17],[.87,.23],[1,0]])g.addColorStop(u,'rgba('+color+','+v+')');
+  a.fillStyle=g;a.fillRect(i,y-h,1,h+25);
+ }
+}
+function gallop(a){
+ const d=deer.getContext('2d');d.clearRect(0,0,660,330);
+ function leg(x,y,side,phase,far){
+  const u=Math.sin(phase),lift=Math.cos(phase);
+  d.save();d.translate(x,y);d.scale(side,1);d.rotate(-.49-.51*u);
+  d.fillStyle=far?'#848db9':'#99a2ca';
+  d.beginPath();d.roundRect(-17,-13,34,58,16);d.fill();
+  d.translate(0,29);d.rotate(-.53+.53*lift);
+  d.fill(new Path2D('M-14 0 Q-16 -15 0 -15 Q17 -14 15 6 L14 40 Q9 53 -10 45 Q-20 40 -15 23Z'));d.restore();
+ }
+ leg(225,240,1,a+2.4,true);leg(111,239,-1,a+3.5,true);
+ leg(229,239,1,a-.86,false);leg(110,238,-1,a,false);
+ d.save();d.clip(new Path2D('M0 0 H660 V330 H310 V270 L267 231 Q251 260 230 264 L193 255 Q166 269 117 269 Q100 268 91 241 L93 219 L0 209Z'));d.drawImage(sled,0,0);d.restore();
+}
+function scrollY(){return Math.min(18160,cam<=1100?cam:1100+(cam-1100)*.86)}
 function drawBackground(){
- const top=Math.min(0,Math.round(cam)+H-19440);
+ const rise=scrollY(),top=Math.round(rise)+H-19440;
  panels.forEach((im,i)=>{
  const y=top+3240*i;
  if(y<H&&y+3240>0)ctx.drawImage(im,0,y);
  });
+ const t=winterClock,fade=1-clamp((rise-15800)/2000,0,1);
+ if(fade>0){
+ ctx.save();ctx.globalCompositeOperation='screen';
+ for(let k=0;k<2;k++){
+ const phase=t*.21+k*3.1;
+ const y=((rise*.71+174+k*913)%1826)-35;
+ ctx.globalAlpha=fade*(.55+.21*Math.sin(phase));
+ for(const pos of [y,y-1826])if(pos<H&&pos>-350)ctx.drawImage(ribbon,-120+110*Math.sin(phase),pos+25*Math.cos(phase),960,350);
+ }
+ ctx.restore();
+ }
 }
+
 
 // Artwork coordinates. Top, front lip and bow use the front sheet. The
 // left lid and wrapped side are sampled on the sloping edges of the 3/4 sheet.
@@ -635,8 +673,8 @@ function winterArt(){
  for(const [x,y] of [[109,23],[173,50],[219,25],[241,36],[286,42],[343,45],[381,43],[433,42],[481,39],[507,28],[583,48],[609,22]]){
   lights.push([x,y,'#ffdf69']);
  }
- for(let i=0;i<112;i++)flakes.push([rand()*W,rand()*H,1.15+rand()**3*3.35,20+rand()*45,rand()*6]);
- for(let i=0;i<32;i++)glints.push([rand()*W,rand()*755,rand()*7]);
+ for(let i=0;i<112;i++)flakes.push([rand()*W,rand()*H,0.8+rand()**2*3.8,9+rand()*14,rand()*6]);
+ for(let i=0;i<32;i++)glints.push([rand()*W,rand()*H,rand()*7]);
 }
 function sparkle(x,y,size,light,q=ctx){
  q.fillStyle=light;q.beginPath();q.moveTo(x,y-size);
@@ -651,28 +689,33 @@ function flight(t,home,sky){
  if(age>=8.6)return;
  const p=age/8.6;
  sky.save();sky.globalAlpha=(home?.29:.23)*Math.min(1,age/.8,(8.6-age)/.8);
- sky.drawImage(sled,W-1050*p,380-115*p+14*Math.sin(9*p),330,165);
+ gallop(t*8.6);sky.drawImage(deer,W-1050*p,365-115*p+14*Math.sin(9*p)+3*Math.sin(t*17.2),330,165);
  sky.restore();
 }
 function holiday(t,home){
  ctx.save();
  villageLights(t);
  if(!home&&festiveBurst!==null)fireworks(time-festiveBurst);
+
+ const altitude=scrollY();
  for(const [x,y,p] of glints){
-  const blink=Math.pow(.5+.5*Math.sin(t*1.5+p*12),5);
-  if(blink>.05){ctx.globalAlpha=blink*.87;sparkle(x,y,4+p,'#fff8dd')}
+  const yy=(y+cam*.28)%(H+28)-14;
+  const blink=Math.pow(.5+.5*Math.sin(t*(.78+p*.23)+p*12+.6*Math.sin(t*.7+p)),4);
+  if(blink>.03&&yy<cam+600){ctx.globalAlpha=blink*.78;sparkle(x,yy,3+p,'#fff8dd')}
  }
- ctx.globalAlpha=1;
+ const snow=1-clamp(altitude/17500,0,1);
  for(const [x,y,r,v,p] of flakes){
-  ctx.globalAlpha=.38+.27*Math.sin(p*3.8+t*1.2);
-  circle(ctx,x+14*Math.sin(p+t*.62),(y+v*t+cam*.11)%(H+12)-6,r,'#ffffff');
+  const fade=clamp(1+(snow-p/6)*10,0,1)*Math.min(1,snow*6);
+  if(!fade)continue;
+  ctx.globalAlpha=fade*(.43+.21*Math.sin(p*3.8+t*.87));
+  circle(ctx,x+19*Math.sin(p+t*.43),(y+(v+r*4)*t+cam*(.37+r*.15))%(H+12)-6,r,'#ffffff');
  }
  ctx.globalAlpha=1;flight(t,home,ctx);
  ctx.translate(0,home?0:-29);
  ctx.drawImage(home?garland:pine,0,0);
  for(const [x,y,c] of lights){
-  const blink=.5+.5*Math.sin(t*2.4+x);
-  glow(ctx,x,y,7+11*blink,c+'99');
+  const blink=.5+.5*Math.sin(t*1.43+x*.003);
+  glow(ctx,x,y,10+14*blink,c+'99');
   if(blink>.72)sparkle(x,y,30*(blink-.72),'#fffde7');
  }
  ctx.restore();
@@ -684,7 +727,7 @@ function villageLights(t){
  ctx.save();ctx.translate(0,cam);ctx.globalCompositeOperation='screen';
  for(let i=0;i<bulbs.length;i++){
   const [x,y,r]=bulbs[i];if(y>H-cam+r)continue;
-  const pulse=.5+.5*Math.cos(i*2.84+t*(i>11?2:3.1));
+  const pulse=.5+.5*Math.cos(i*.84+t*1.55);
   ctx.globalAlpha=.32+.6*pulse;
   glow(ctx,x,y,r*(.83+.24*pulse),'#ffb428e6');
   if(i<12)sparkle(x,y,(i===0?27:8)*pulse,'#fff8c8');
@@ -1249,7 +1292,7 @@ window.addEventListener('storage',e=>{
 document.addEventListener('visibilitychange',()=>{last=null});
 restoreRecords();const savedName=read(nameKey,'');nick.value=valid(savedName)?savedName:'';note();
 Promise.all(loading).then(()=>{
- prepareSky();prepareModels();winterArt();reset();draw();
+ makeWinter();prepareSky();prepareModels();winterArt();reset();draw();
  loaded=true;$('go').disabled=false;requestAnimationFrame(frame);
 }).catch(()=>{notice.textContent='載入失敗，請重新整理頁面';notice.classList.add('error')});
 
