@@ -1045,7 +1045,7 @@ function drawNet(c,fx,q){
     const p=new Path2D(d);c.fillStyle=color;c.fill(p);
     if(width){c.strokeStyle=cocoa;c.lineWidth=width;c.stroke(p)}
   }
-  c.save();c.rotate(-.66+.17*q);
+  c.save();
   const fur=c.createLinearGradient(0,-82,0,-38);fur.addColorStop(0,'#ffe099');fur.addColorStop(.58,'#ff9b2c');fur.addColorStop(1,'#ff681c');
   for(const sign of [-1,1]){
     c.save();c.scale(sign,1);
