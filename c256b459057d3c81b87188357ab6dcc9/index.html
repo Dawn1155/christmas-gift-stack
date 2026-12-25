@@ -192,7 +192,7 @@ strong{color:#ab4216;font-weight:1000}
           <div><canvas width="166" height="120"></canvas>+50</div>
           <div><canvas width="166" height="120"></canvas>−30 分</div>
         </div>
-        <p><strong>連擊加分</strong>　連續撈中 3 次得 2 倍分，7 次得 3 倍分。撈空、點到河豚（扣 30 分）或超過 2.5 秒會中斷。</p>
+        <p><strong>連擊加分</strong>　連續撈中 3 次得 2 倍分，7 次得 3 倍分。撈空、點到河豚（扣 30 分並嚇跑附近金魚）或超過 2.5 秒會中斷。</p>
         <p><strong>黃金魚潮</strong>　每撈到 15 隻魚，接下來 6 秒得分再翻倍！每局隨機出現 10～20 隻發光大金魚。</p><p><strong>深水炸彈</strong>　別在骷髏炸彈的紅圈內下網！碰到會斷連擊，破網 1.5 秒。聽到狗叫聲就準備迎接柴犬跳水！</p>
       </section>
       <section id="results">
@@ -388,37 +388,61 @@ class Round{
     for(let i=0;i<n-2;i++)this.spawn(i%3===1?1:0);
     for(let i=0;i<(n>=12?2:1);i++)this.spawn(3);
   }
+  visible(f){return f.life>=0&&f.x>=0&&f.x<=this.width&&f.y>=0&&f.y<=this.height}
+  scare(x,y,dog=false){
+    const W=this.width,H=this.height,U=this.unit,R=260*U;
+    for(const f of this.fish){
+      const dist=Math.hypot(f.x-x,f.y-y);
+      if(f.k===3||!this.visible(f)||(!dog&&dist>R))continue;
+      const a=Math.atan2(f.y-y,f.x-x)+rand(-.19,.19),vx=Math.cos(a),vy=Math.sin(a);
+      const close=bound(1-dist/R,0,1),pad=74*f.s;
+      const edge=Math.min(Math.abs(vx)<.0001?Infinity:((vx>0?W+pad:-pad)-f.x)/vx,Math.abs(vy)<.0001?Infinity:((vy>0?H+pad:-pad)-f.y)/vy);
+      const out=Math.random()<(dog?.56:.24+.38*close);
+      const L=out?edge:U*(dog?315:145+225*close);
+      const px=out?f.x+vx*L:bound(f.x+vx*L,48*f.s,W-48*f.s);
+      const py=out?f.y+vy*L:bound(f.y+vy*L,this.lo,this.hi);
+      const tx=bound(px-vx*U*rand(140,255),88*f.s,W-88*f.s);
+      const ty=bound(py-vy*U*rand(140,255),this.lo+28*U,this.hi-28*U);
+      f.run={at:this.elapsed,x:f.x/W,y:f.y/H,px:px/W,py:py/H,tx:tx/W,ty:ty/H,
+        out,duration:bound(L/(U*(990+close*520)),.34,.98),back:rand(1.65,2.55)};
+      if(f.k===2)f.keepUntil=this.elapsed+f.run.duration+f.run.back+.8;
+      f.vx=vx;f.vy=vy
+    }
+  }
   advance(dt){
     if(this.mode!=='play')return;
     const bonus=this.bonus,prev=this.elapsed;
     this.elapsed=Math.min(LIMIT,this.elapsed+dt);
     if(this.elapsed-this.last>WINDOW)this.streak=0;
     if(!this.time){this.mode='end';return}
-    this.fish=this.fish.filter(f=>f.k!==2||f.life<4.35);
+    this.fish=this.fish.filter(f=>f.k!==2||f.life<4.35||this.elapsed<f.keepUntil);
     while(this.gold<this.goldTotal&&this.elapsed>=.35+this.gold*27.5/(this.goldTotal-1)){this.spawn(2,0,true);this.gold++}
     if(prev<10&&this.elapsed>=10&&this.fish.filter(f=>f.k===3).length<3)this.spawn(3,.2);
     if(prev<20&&this.elapsed>=20)this.spawn(3,.4);
+    if(prev<this.jump&&this.elapsed>=this.jump)this.scare(this.width*this.land,this.lo+(this.hi-this.lo)*this.depth,true);
     const d=Math.min(.075,dt),U=this.unit,W=this.width;
     for(const f of this.fish){
       f.life+=dt;
       if(f.life<0)continue;
+      if(f.run){
+        const r=f.run,t=this.elapsed-r.at,back=t>=r.duration;
+        const p=bound(back?(t-r.duration)/r.back:t/r.duration,0,1);
+        const k=back?p*p*(3-2*p):1-(1-p)**2;
+        const dx=(back?r.tx-r.px:r.px-r.x)*W,dy=(back?r.ty-r.py:r.py-r.y)*this.height;
+        const len=Math.hypot(dx,dy);
+        if(len>.01){f.vx=dx/len;f.vy=dy/len}
+        f.x=(back?r.px:r.x)*W+dx*k;
+        f.y=(back?r.py:r.y)*this.height+dy*k;
+        f.arc=!back&&r.out?Math.sin(Math.PI*p):0;
+        f.y-=f.arc*55*U;
+        if(back&&p===1){f.run=null;f.turn=rand(.6,1.4)}
+        continue
+      }
       f.turn-=d;
       if(f.turn<0){
         f.turn=rand(1.2,3.4);
         f.vy=bound(f.vy+rand(-.77,.77),-.97,.97);
         f.vx=Math.sign(f.vx)*Math.sqrt(1-.76*f.vy*f.vy)
-      }
-      const age=this.elapsed-this.jump;
-      if(f.k!==3&&age>=0&&age<1.55){
-        if(f.escape!==this.jump){
-          const angle=Math.atan2(f.y-this.lo-(this.hi-this.lo)*this.depth,f.x-W*this.land)+rand(-.22,.22);
-          f.vx=Math.cos(angle);f.vy=Math.sin(angle);f.escape=this.jump;f.turn=1.7;
-        }
-        const step=d*U*(155+900*Math.pow(1-age/1.55,3));
-        f.x+=step*f.vx;f.y+=step*f.vy;
-        if(f.x<45*f.s||f.x>W-45*f.s){f.vx*=-1;f.x=bound(f.x,45*f.s,W-45*f.s)}
-        if(f.y<this.lo||f.y>this.hi){f.vy*=-1;f.y=bound(f.y,this.lo,this.hi)}
-        continue
       }
       const late=this.elapsed>=20;
       const cycle=(this.elapsed+f.phase)%(late?3.2:4.6);
@@ -443,13 +467,14 @@ class Round{
     if(b&&Math.hypot(x-b.x,y-b.y)<b.r+Math.max(41,76*this.unit)){
       this.streak=0;this.broken=this.elapsed+1.5;b.m.used=true;return {bomb:b,fish:[],gain:0}
     }
-    const u=this.unit,live=this.fish.filter(f=>f.life>=0);
+    const u=this.unit,live=this.fish.filter(f=>this.visible(f));
     const dist=f=>Math.hypot(x-f.x,y-f.y);
     // A tap on a tail counts. A nearby puffer only penalizes a direct hit.
     const direct=live.filter(f=>dist(f)<Math.max(28,f.s*45));
     const pool=direct.length?direct:live.filter(f=>f.k!==3&&dist(f)<Math.max(38,u*76));
     const target=pool.sort((a,b)=>dist(a)-dist(b))[0];
     if(!target||target.k===3){
+      if(target)this.scare(target.x,target.y);
       this.streak=0;
       const loss=target?Math.min(30,this.score):0;this.score-=loss;return {loss,puffer:target,fish:[],gain:0}
     }
@@ -634,7 +659,7 @@ window.addEventListener('resize',layout);
 document.querySelectorAll('#species canvas').forEach((el,k)=>FishArt.icon(el,k));
 FishArt.icon($('gold'),2);
 function select(key){
-  let fish=world.fish.filter(f=>f.life>=0).sort((a,b)=>a.x-b.x);
+  let fish=world.fish.filter(f=>world.visible(f)).sort((a,b)=>a.x-b.x);
   if(!fish.length)return;
   let i=fish.indexOf(focusFish);
   focusFish=fish[i<0?0:(i+(key==='ArrowLeft'||key==='ArrowUp'?-1:1)+fish.length)%fish.length];
@@ -648,7 +673,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();if(e.repeat)return;
     if(view==='home'){start();return}
     if(view!=='play')return;
-    if(!world.fish.includes(focusFish))select('ArrowRight');
+    if(!world.fish.includes(focusFish)||!world.visible(focusFish))select('ArrowRight');
     if(focusFish){scoop(focusFish.x,focusFish.y);select('ArrowRight')}
   }else if(view==='play'&&e.key.startsWith('Arrow')){e.preventDefault();select(e.key)}
 });
@@ -849,11 +874,12 @@ function drawFish(dt){
     let s=f.s*Math.min(1,.48+life*2.7);
     const age=world.elapsed-(f.puffAt??-2);
     const burst=age<.68?Math.sin(Math.PI*Math.pow(age/.68,.58)):0;
+    if(f.arc&&!reduced){s*=1+.32*f.arc;ring(c,x,y+32*f.arc*s,22*s,7*s,"#d9ffffaa",1.5)}
     if(k===3)s*=1+(reduced?.12:.46)*burst;
     const a=Math.atan2(f.vy,Math.abs(f.vx))*.7+.05*Math.sin(life*5+f.phase);
     c.globalAlpha=Math.min(1,.35+life*3.7);
     const edgeSpace=Math.min(x,W-x)/f.s-45;
-    const facing=.52+.48*Math.sin(Math.min(1,Math.max(0,edgeSpace/18))*Math.PI/2);
+    const facing=f.run?1:.52+.48*Math.sin(Math.min(1,Math.max(0,edgeSpace/18))*Math.PI/2);
     if(k===2){
       const radius=s*(82+6*Math.sin(life*6)),g=c.createRadialGradient(x,y,0,x,y,radius);
       g.addColorStop(0,'#fffde8');g.addColorStop(.5,'#ffde3cba');g.addColorStop(1,'#ffb40000');
@@ -897,7 +923,7 @@ function drawFish(dt){
     }
   }
   c.globalAlpha=1;
-  if(focusFish&&world.fish.includes(focusFish))aim(c,focusFish.x,focusFish.y,48*focusFish.s,1);
+  if(focusFish&&world.visible(focusFish)&&world.fish.includes(focusFish))aim(c,focusFish.x,focusFish.y,48*focusFish.s,1);
   if(world.elapsed>=world.broken&&mouse&&view==='play')aim(c,mouse.x,mouse.y,Math.max(41,u*76),.56)
 }
 function bark(){
