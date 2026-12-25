@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#230951">
-<title>聖誕禮物疊疊樂 · v64</title>
+<title>聖誕禮物疊疊樂 · v65</title>
 <style>*{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#120833;color:white;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif}
 body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 80%,#2a529c95,transparent 68%),radial-gradient(ellipse at 50% 0%,#573397,#1e1146 62%,#0b0928)}
@@ -14,7 +14,9 @@ body:before{content:"";position:absolute;inset:0;background:radial-gradient(circ
 #game,#home,#play,#tap,#overlay{position:absolute;inset:0;width:100%;height:100%}
 #game,#tap{touch-action:none}
 #home,.lobby #play,#overlay{display:none}
-.lobby #home{display:block}
+#stage.lobby{transform:translateY(var(--lift,0px));-webkit-user-select:auto;user-select:auto}
+.lobby #home{display:block;z-index:2}
+.lobby #game{pointer-events:none}
 button,input{font:inherit;outline-offset:.8cqw}
 button{cursor:pointer;position:relative;border:none;display:flex;align-items:center;justify-content:center;gap:1.4cqw;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:white;font-weight:900;letter-spacing:.04em;white-space:nowrap}
 button:focus-visible,#tap:focus-visible{outline:.72cqw solid white}
@@ -24,17 +26,19 @@ button svg,h2 svg{width:6.5cqw;height:6.5cqw;flex:none;filter:drop-shadow(0 .55c
 h1{position:absolute;margin:0;top:5.3%;width:100%;font-weight:800;line-height:1;filter:drop-shadow(0 .9cqw 1cqw #55114988);pointer-events:none}
 h1 svg{width:100%;display:block;overflow:visible}
 #profile{position:absolute;width:70%;left:15%;top:43.55%;display:flex;align-items:center;flex-direction:column}
-.field{position:relative;display:flex;align-items:center;border-radius:6cqw;width:100%;background:linear-gradient(#fff,#f6faff);padding:0 3cqw;box-shadow:0 0 0 .6cqw #6331ad,0 1.1cqw 0 .45cqw #462080,0 2cqw 2.5cqw #27146f55,inset 0 1cqw 1.5cqw #59429e26;height:11.9cqw;border:.59cqw solid #ffecc5}
+.field{cursor:text;touch-action:manipulation;position:relative;display:flex;align-items:center;border-radius:6cqw;width:100%;background:linear-gradient(#fff,#f6faff);padding:0 3cqw;box-shadow:0 0 0 .6cqw #6331ad,0 1.1cqw 0 .45cqw #462080,0 2cqw 2.5cqw #27146f55,inset 0 1cqw 1.5cqw #59429e26;height:11.9cqw;border:.59cqw solid #ffecc5}
 .field:focus-within{box-shadow:0 0 0 .65cqw #e78926,0 1.1cqw 0 .45cqw #ae4031,0 0 4cqw #fff2a9}
-.field svg{width:6.3cqw;height:6.3cqw;fill:#8757bf;position:absolute;left:4cqw}
-input{background:transparent;outline:none;border:0;padding:0 4cqw 0 8.2cqw;min-width:0;width:100%;font-size:max(16px,4.55cqw);text-align:center;color:#44266d;font-weight:800;user-select:text;-webkit-user-select:text}
-input::placeholder{color:#726490;letter-spacing:.04em;font-weight:700}
+.field svg{pointer-events:none;width:6.3cqw;height:6.3cqw;fill:#8757bf;position:absolute;left:4cqw}
+.field .pencil{left:auto;right:3.8cqw;width:4.8cqw;height:4.8cqw;fill:#926bc1}
+.field input{appearance:none;-webkit-appearance:none;display:block;position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;background:transparent;outline:none;border:0;cursor:text;margin:0;padding:0 9.9cqw;pointer-events:auto;touch-action:manipulation;min-width:0;font-size:max(16px,4.45cqw);text-align:center;color:#44266d;caret-color:#a82151;font-weight:800;-webkit-user-select:text;user-select:text}
+input::placeholder{color:#726490;letter-spacing:.035em;font-weight:700;opacity:1}
+.field:focus-within input::placeholder{opacity:.52}
 #notice{height:8.7cqw;display:flex;justify-content:center;align-items:center;margin:0;padding-top:1.05cqw;font-size:3.45cqw;font-weight:800;color:#281852;text-shadow:0 0 3px white,0 0 5px white,0 0 9px #fff}
 #notice.error{color:#8d0c29}
 .primary{align-self:center;width:100%;min-height:12.3cqw;border-radius:8cqw;line-height:1.25;background:linear-gradient(180deg,#ff9180 0%,#ff4239 23%,#ef1930 55%,#d80a27 87%,#fc4551);border:.75cqw solid #ffe691;box-shadow:0 0 0 .44cqw #ce5a16,0 1.12cqw 0 .52cqw #961035,0 2.1cqw 1.4cqw .4cqw #34105f55,inset 0 .52cqw 0 #ffd7ac90,inset 0 -.6cqw 0 #b60028;color:#fffdec;font-size:5cqw;text-shadow:0 .5cqw .3cqw #8d012d,0 0 1cqw #d61829;letter-spacing:.08em}
 .primary::before,.primary::after{content:"";position:absolute;left:8%;width:3.1cqw;height:3.1cqw;background:#fff1a2;clip-path:polygon(50% 0,65% 34%,100% 40%,73% 64%,80% 100%,50% 82%,20% 100%,27% 64%,0 40%,35% 34%)}
 .primary::after{left:auto;right:8%}
-#go{height:13.9cqw;font-size:6cqw}
+#go{height:13.9cqw;font-size:5.55cqw}
 .pair{display:flex;width:100%;gap:2.7cqw;margin-top:4.3cqw}
 .pair button,.circle{border-radius:8cqw;min-height:10.7cqw;flex:1;line-height:1.2;color:#fffefa;border:.49cqw solid #fff3bc;background:linear-gradient(#9967e8,#6b3dbc 44%,#492894 90%);font-size:3.96cqw;padding:0 1cqw;text-shadow:0 .45cqw .26cqw #371558;box-shadow:0 0 0 .4cqw #441769,0 .94cqw 0 .45cqw #361057,0 1.5cqw 1.5cqw #36207655,inset 0 .55cqw .4cqw #ffffff48}
 .pair button:last-child{background:linear-gradient(#517ae9,#3754c4 45%,#283396 93%)}
@@ -78,7 +82,7 @@ li b{display:block;color:#ffeba4;font-size:4.55cqw;font-weight:900;margin-bottom
 .row.mine{background:#ffbee334}
 .empty{margin:0;line-height:1.8;padding:6cqw 2cqw;color:#f5edff}
 body:has(#menu[open]) #play{pointer-events:none}
-@media (max-height:450px) and (orientation:landscape){input{font-size:4.5cqw}}
+@media (max-height:450px) and (orientation:landscape){.field input{font-size:4.5cqw}}
 </style>
 </head>
 <body>
@@ -146,9 +150,13 @@ body:has(#menu[open]) #play{pointer-events:none}
   </svg>
  </h1>
  <form id="profile" novalidate>
-  <label class="field" for="name"><svg aria-hidden="true"><use href="#user"/></svg><input id="name" placeholder="輸入玩家暱稱" aria-label="玩家暱稱" autocomplete="off" enterkeyhint="go" maxlength="24" required></label>
+  <label class="field" for="name">
+   <input id="name" name="playerName" type="text" inputmode="text" lang="zh-Hant-TW" enterkeyhint="go" placeholder="點擊輸入玩家名稱" aria-label="玩家名稱" aria-describedby="notice" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+   <svg aria-hidden="true"><use href="#user"/></svg>
+   <svg class="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L14 6L18 10L8 20L3 21ZM15.5 4.5L17.8 2.2Q18.8 1.2 19.8 2.2L21.8 4.2Q22.8 5.2 21.8 6.2L19.5 8.5Z"/></svg>
+  </label>
   <p id="notice" aria-live="polite"></p>
-  <button type="submit" class="primary" id="go" disabled>開始遊戲</button>
+  <button type="submit" class="primary" id="go" disabled>確認進入遊戲</button>
   <div class="pair">
    <button type="button" id="instructions"><svg aria-hidden="true"><use href="#book"/></svg>玩法說明</button>
    <button type="button" id="ranks"><svg aria-hidden="true"><use href="#trophy"/></svg>排行榜</button>
@@ -181,7 +189,7 @@ body:has(#menu[open]) #play{pointer-events:none}
   <ol>
    <li><b>看準時機放手</b>點一下畫面或按空白鍵，禮盒會沿著放手時的角度落下。</li>
    <li><b>對準最上層的中央</b>第一盒落在雪地上。接下來盡量疊在中央，越靠邊越容易倒。</li>
-   <li><b>挑戰最高紀錄</b>塔越高晃得越大，夾爪也會加速。禮盒掉落或塔倒就結算，每個暱稱只取最高層數。</li>
+   <li><b>挑戰最高紀錄</b>塔越高晃得越大，夾爪也會加速。禮盒掉落或塔倒就結算，每個玩家名稱只取最高層數。</li>
   </ol>
   <button class="primary" id="gotIt">知道了</button>
  </div>
@@ -191,7 +199,7 @@ body:has(#menu[open]) #play{pointer-events:none}
   <button class="circle x" aria-label="關閉排行榜" id="rankClose"><svg><use href="#close"/></svg></button>
   <h2 id="rankTitle"><svg aria-hidden="true"><use href="#trophy"/></svg>排行榜</h2>
   <p id="scope"></p>
-  <div class="heads"><span>名次</span><span>玩家暱稱</span><span>最高層數</span></div>
+  <div class="heads"><span>名次</span><span>玩家名稱</span><span>最高層數</span></div>
   <div id="scores" aria-live="polite"></div>
   <p id="myRank"></p>
   <button type="button" id="back" class="primary">返回</button>
@@ -604,8 +612,6 @@ function rubbleStep(dt){
  for(let pass=0;pass<12;pass++)for(const p of points)solveVelocity(p);
  for(const p of points)solvePosition(p);
 }
-
-
 // Layer the holiday decorations behind the playable objects. Scenery uses
 // world coordinates, while snowflakes and the sleigh move in a distant layer.
 let winterClock=0,treeArt,garland,lights=[],flakes=[],glints=[];
@@ -738,22 +744,28 @@ function sparkle(x,y,size,light){
 }
 // Original cut-paper silhouettes. Each reindeer has articulated running legs
 // and a separate harness. The team always leads the sleigh.
-const silhouette='#211649';
-let silhouettes;
+const silhouette='#2c2865';
+let silhouettes,teamLayer;
 function prepareTeam(){
  if(typeof Path2D==='undefined')return;
+ teamLayer=surface(W,240);
  silhouettes=[
   'M-57 0 Q-67 8 -73 -8 Q-64 -6 -55 -13 Q-49 -23 -27 -19 Q-4 -15 9 -20 Q19 -26 25 -45 L28 -54 Q20 -54 19 -66 Q29 -64 32 -60 Q42 -69 50 -58 L64 -53 Q66 -47 60 -46 L47 -45 Q40 -43 37 -30 Q34 -15 24 -2 Q15 7 -3 5 Q-22 4 -35 2 Q-43 12 -57 0 Z',
   'M-83 -4 Q-62 -4 -57 2 Q-47 18 -23 18 L27 18 Q54 18 65 -8 C82 -17 84 3 73 5 Q78 -12 60 13 Q54 28 36 30 L-43 30 Q-66 27 -67 10 L-77 3 Q-87 9 -89 1 Q-90 -5 -83 -4Z',
   'M-71 4 Q-86 -22 -55 -35 L-63 -47 L-45 -42 L-32 -51 L-34 -37 Q-13 -35 -14 -10 Q-5 -36 6 -36 L3 -44 Q-6 -51 -4 -61 L-24 -55 L-28 -58 Q-18 -83 2 -78 Q18 -79 21 -63 L25 -60 L24 -54 L28 -49 L24 -46 L25 -35 L17 -30 Q26 -22 43 -28 Q50 -36 53 -31 Q60 -26 50 -20 Q38 -12 25 -11 Q43 -12 42 21 L-36 21Z'
  ].map(d=>new Path2D(d));
 }
-function flight(t,home){
+function flight(t,home,sky){
  if(!silhouettes)return;
  const cycle=home?19:23,age=(t+(home?3.8:cycle-3.6))%cycle;
  if(age>=8.6)return;
  const num=Math.floor((t+(home?3.8:cycle-3.6))/cycle);
  const progress=age/8.6;
+ // Fade the entire sleigh as one object, so the moving joints, reins and
+ // sack never become darker where two paths overlap.
+ const ctx=teamLayer.getContext('2d'),top=home?348:436;
+ ctx.clearRect(0,0,W,teamLayer.height);
+ ctx.save();ctx.translate(0,-top);
  ctx.save();ctx.translate(num%2?W:0,0);if(num%2)ctx.scale(-1,1);
  const x=-99+1220*progress,y=(home?518:606)-progress*86+12*Math.sin(progress*6);
  ctx.translate(x,y);ctx.scale(.62,.62);ctx.rotate(-.06);
@@ -788,7 +800,11 @@ function flight(t,home){
   const p=(i/18+t*.29)%1;
   ctx.globalAlpha=(1-p)*.87;sparkle(-79-p*220,16+Math.sin(i*12+t)*22*p,3+4*(i%2),'#fff8bd');
  }
- ctx.restore();ctx.restore();
+ ctx.restore();ctx.restore();ctx.restore();
+ sky.save();
+ sky.globalAlpha=(home ? .44 : .38)*Math.min(1,age/.8,(8.6-age)/.8);
+ sky.drawImage(teamLayer,0,top);
+ sky.restore();
 }
 function holiday(t,home){
  ctx.save();
@@ -802,7 +818,7 @@ function holiday(t,home){
   ctx.globalAlpha=.38+.27*Math.sin(p*3.8+t*1.2);
   circle(ctx,x+14*Math.sin(p+t*.62),(y+v*t+cam*.11)%(H+12)-6,r,'#ffffff');
  }
- ctx.globalAlpha=1;flight(t,home);
+ ctx.globalAlpha=1;flight(t,home,ctx);
  ctx.translate(0,home?0:-58);
  ctx.drawImage(garland,0,0);
  for(const [x,y,c] of lights)glow(ctx,x,y,10+6*Math.sin(t*2+x),c+'e8');
@@ -1054,16 +1070,18 @@ function draw(){
  }
  rig.layer(true);
 }
-
-
 const step=1/180;
 let pending=0,lobby=true,loaded=false,player='',records=[],memoryOnly=false;
 const $=id=>document.getElementById(id);
 const stage=$('stage'),nick=$('name'),notice=$('notice'),menu=$('menu'),help=$('help'),board=$('board');
 const tap=$('tap'),restart=$('restart'),form=$('profile');
 const nameKey='giftStack.lastName',recordKey='giftStack.records.v1';
-const normal=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ');
-const valid=s=>s&&[...s].length<=10&&!/[\p{C}<>]/u.test(s)&&/[^\p{M}\s]/u.test(s);
+// Keep the old leaderboard intact. Apply the narrower naming rule on entry only.
+const storedName=s=>s&&[...s].length<=10&&!/[\p{C}<>]/u.test(s)&&/[^\p{M}\s]/u.test(s);
+const normal=s=>s.normalize('NFC').trim().replace(/[Ａ-Ｚａ-ｚ０-９]/gu,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));
+const valid=s=>/^[A-Za-z0-9〇\p{Unified_Ideograph}]{1,10}$/u.test(s);
+const nameHint='可輸入英文、繁體中文或數字（1～10 字）';
+let composing=false,imeEnter=false;
 function read(key,fallback){
  try{return localStorage.getItem(key)??fallback}catch{memoryOnly=true;return fallback}
 }
@@ -1072,7 +1090,7 @@ function write(key,value){
 }
 function cleanList(list){
  if(!Array.isArray(list))return [];
- return list.filter(p=>p&&typeof p.name==='string'&&valid(p.name)&&Number.isSafeInteger(p.score)&&p.score>0);
+ return list.filter(p=>p&&typeof p.name==='string'&&storedName(p.name)&&Number.isSafeInteger(p.score)&&p.score>0);
 }
 function mergeRecords(list){
  const rows=new Map();
@@ -1100,7 +1118,8 @@ function storeScore(score){
 }
 function note(){
  notice.classList.remove('error');
- notice.textContent=memoryOnly?'此瀏覽器只會保留本次紀錄':'本機排行只記錄每個暱稱的最高層數';
+ nick.setAttribute('aria-invalid','false');
+ notice.textContent=nameHint;
 }
 function makeRow(p,n,current){
  const div=document.createElement('div');div.className='row'+(current===p.name?' mine':'');
@@ -1148,6 +1167,7 @@ function closeDialogs(){
  for(const item of [board,help,menu])if(item.open)item.close();
 }
 function enter(){
+ lift=0;if(viewport)stage.style.removeProperty('--lift');
  lobby=false;stage.classList.remove('lobby');$('play').inert=false;
  best=high(player);reset();winterClock=0;pending=0;
  if(document.activeElement?.blur)document.activeElement.blur();
@@ -1159,10 +1179,11 @@ function toLobby(){
 }
 function play(e){
  e.preventDefault();
- if(!loaded)return;
+ if(!lobby||!loaded||composing||(imeEnter&&document.activeElement===nick))return;
  const name=normal(nick.value);
  if(!valid(name)){
-  notice.textContent=name?'請使用 1～10 個字，避開特殊符號':'請先輸入玩家暱稱';
+  notice.textContent=!name?'請先輸入玩家名稱':[...name].length>10?'玩家名稱最多 10 個字':'請使用英文、繁體中文或數字';
+  nick.setAttribute('aria-invalid','true');
   notice.classList.add('error');nick.focus();return;
  }
  nick.value=player=name;write(nameKey,name);restoreRecords();enter();
@@ -1190,6 +1211,29 @@ function frame(ts){
 }
 form.addEventListener('submit',play);
 nick.addEventListener('input',note);
+// Accept an IME candidate without treating its Enter key as a game action.
+nick.addEventListener('compositionstart',()=>{composing=true});
+nick.addEventListener('compositionend',()=>{composing=false;note()});
+nick.addEventListener('keydown',e=>{
+ imeEnter=e.key==='Enter'&&(composing||e.isComposing||e.keyCode===229);
+});
+nick.addEventListener('keyup',()=>{imeEnter=false});
+nick.addEventListener('blur',()=>{imeEnter=false;composing=false});
+// Keep the field and submit button together above an on-screen keyboard.
+const viewport=window.visualViewport;
+let lift=0;
+if(viewport){
+ function revealName(){
+  if(!lobby)return;
+  const bottom=$('go').getBoundingClientRect().bottom+lift;
+  const top=nick.getBoundingClientRect().top+lift;
+  lift=Math.max(0,Math.min(top-viewport.offsetTop-8,bottom-viewport.height-viewport.offsetTop+22));
+  stage.style.setProperty('--lift',-lift+'px');
+ }
+ viewport.addEventListener('resize',revealName);
+ viewport.addEventListener('scroll',revealName);
+ nick.addEventListener('focus',revealName);
+}
 $('instructions').addEventListener('click',()=>pop(help));
 $('howMenu').addEventListener('click',()=>pop(help));
 for(const id of ['ranks','endRanks','rankMenu'])$(id).addEventListener('click',openBoard);
@@ -1217,7 +1261,7 @@ window.addEventListener('storage',e=>{
  if(player&&!lobby){best=Math.max(best,high(player));bestEl.textContent=best;if(state==='result')displayResults()}
 });
 document.addEventListener('visibilitychange',()=>{last=null});
-restoreRecords();nick.value=read(nameKey,'');note();
+restoreRecords();const savedName=read(nameKey,'');nick.value=valid(savedName)?savedName:'';note();
 Promise.all(loading).then(()=>{
  prepareSky();prepareModels();winterArt();prepareTeam();reset();draw();
  loaded=true;$('go').disabled=false;requestAnimationFrame(frame);
