@@ -1,43 +1,203 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#32106f"><title>聖誕禮物疊疊樂 · v63</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10052f;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:manipulation}
-body{display:flex;align-items:center;justify-content:center}
-#stage{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.7778vw);aspect-ratio:9/16;overflow:hidden;background:#32106f;box-shadow:0 0 50px #08001c}
-canvas{display:block;width:100%;height:100%;touch-action:manipulation}
-#hud{position:absolute;left:18px;right:18px;top:18px;display:flex;justify-content:space-between;pointer-events:none;gap:10px}
-.pill{min-width:145px;padding:10px 16px;border:2px solid #ffe4a4;border-radius:18px;background:linear-gradient(180deg,#9a3a66dd,#43134ddd);box-shadow:0 5px 0 #48183b,0 7px 18px #13052d88;color:#fff;text-align:center;text-shadow:0 2px 5px #321044}
-.pill small{display:block;font-size:13px;font-weight:800;letter-spacing:2px;color:#ffe8b2}.pill strong{font-size:26px;line-height:1.1}
-#hint{position:absolute;left:50%;top:43%;transform:translateX(-50%);padding:10px 18px;border:1px solid #fff9;border-radius:30px;background:#28105a88;color:white;font-size:17px;font-weight:900;letter-spacing:1px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 6px #21003c;box-shadow:0 6px 20px #18004455}
-#hint.hide{opacity:0;transition:opacity .3s}
-#tap{position:absolute;inset:0;cursor:pointer}
-#overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#10032dcc;backdrop-filter:blur(5px);color:#fff;text-align:center;padding:25px}
-#panel{width:88%;padding:28px 22px;border:2px solid #ffe5a8;border-radius:25px;background:linear-gradient(160deg,#762c8ef5,#1a145df5);box-shadow:0 18px 60px #0008}
-#panel h1{font-size:28px;margin:0 0 8px;color:#ffe7a1;text-shadow:0 3px 12px #d54bb8}#panel p{font-size:17px;margin:8px 0 18px;color:#f4eaff}
-#finalCount{font-size:60px;line-height:1.1;font-weight:950;color:#fff;text-shadow:0 3px 18px #8d54ff}
-button{border:0;border-radius:999px;padding:14px 36px;font-size:18px;font-weight:900;color:#54214d;background:linear-gradient(180deg,#fff2c1,#ffbd68);box-shadow:0 6px 0 #c86b4a,0 12px 25px #0005;cursor:pointer}
-#stage{container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:none}
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#230951">
+<title>聖誕禮物疊疊樂 · v64</title>
+<style>*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#120833;color:white;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 80%,#2a529c95,transparent 68%),radial-gradient(ellipse at 50% 0%,#573397,#1e1146 62%,#0b0928)}
+body:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12% 30%,#fff9 0.6px,transparent 1.5px) 0 0/158px 139px,radial-gradient(circle at 67% 19%,#ffedb987 0.8px,transparent 2px) 0 0/259px 182px,radial-gradient(circle at 39% 77%,#b7dfff76 1px,transparent 2px) 0 0/312px 255px;opacity:.42;pointer-events:none}
+#stage{width:min(100vw,56.25vh);height:min(100vh,177.7778vw);aspect-ratio:9/16;position:relative;container-type:inline-size;user-select:none;-webkit-user-select:none;overflow:hidden;background:#33166e;box-shadow:0 0 72px #0b002e88,0 0 0 1px #a5c5ff42;isolation:isolate}
 @supports(height:100dvh){#stage{width:min(100vw,56.25dvh);height:min(100dvh,177.777778vw)}}
-#hud{top:3.8cqw;left:3.8cqw;right:3.8cqw}
-.pill{min-width:23%;padding:1.4cqw 2.7cqw;border-radius:4cqw;border-width:.45cqw;box-shadow:0 .8cqw 0 #48183b,0 1.3cqw 3cqw #13052d55}
-.pill small{font-size:3.1cqw;line-height:1.35;letter-spacing:.24cqw}
-.pill strong{font-size:5.9cqw;font-variant-numeric:tabular-nums}
-#hint{font-size:3.85cqw;top:41.5%;padding:1.95cqw 4cqw;transform:translate(-50%,-50%)}
-#tap{outline-offset:-4px;-webkit-tap-highlight-color:transparent}
-#panel{padding:6cqw 4cqw}
-#panel h1{font-size:6cqw}
-#panel p{font-size:4.3cqw}
-#finalCount{font-size:14cqw}
-button{font-size:4.7cqw}
-
-</style></head><body><div id="stage">
+#game,#home,#play,#tap,#overlay{position:absolute;inset:0;width:100%;height:100%}
+#game,#tap{touch-action:none}
+#home,.lobby #play,#overlay{display:none}
+.lobby #home{display:block}
+button,input{font:inherit;outline-offset:.8cqw}
+button{cursor:pointer;position:relative;border:none;display:flex;align-items:center;justify-content:center;gap:1.4cqw;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:white;font-weight:900;letter-spacing:.04em;white-space:nowrap}
+button:focus-visible,#tap:focus-visible{outline:.72cqw solid white}
+button:active{transform:translateY(.74cqw);filter:brightness(.94)}
+button:disabled{filter:saturate(.4);cursor:wait}
+button svg,h2 svg{width:6.5cqw;height:6.5cqw;flex:none;filter:drop-shadow(0 .55cqw .35cqw #26053780)}
+h1{position:absolute;margin:0;top:5.3%;width:100%;font-weight:800;line-height:1;filter:drop-shadow(0 .9cqw 1cqw #55114988);pointer-events:none}
+h1 svg{width:100%;display:block;overflow:visible}
+#profile{position:absolute;width:70%;left:15%;top:43.55%;display:flex;align-items:center;flex-direction:column}
+.field{position:relative;display:flex;align-items:center;border-radius:6cqw;width:100%;background:linear-gradient(#fff,#f6faff);padding:0 3cqw;box-shadow:0 0 0 .6cqw #6331ad,0 1.1cqw 0 .45cqw #462080,0 2cqw 2.5cqw #27146f55,inset 0 1cqw 1.5cqw #59429e26;height:11.9cqw;border:.59cqw solid #ffecc5}
+.field:focus-within{box-shadow:0 0 0 .65cqw #e78926,0 1.1cqw 0 .45cqw #ae4031,0 0 4cqw #fff2a9}
+.field svg{width:6.3cqw;height:6.3cqw;fill:#8757bf;position:absolute;left:4cqw}
+input{background:transparent;outline:none;border:0;padding:0 4cqw 0 8.2cqw;min-width:0;width:100%;font-size:max(16px,4.55cqw);text-align:center;color:#44266d;font-weight:800;user-select:text;-webkit-user-select:text}
+input::placeholder{color:#726490;letter-spacing:.04em;font-weight:700}
+#notice{height:8.7cqw;display:flex;justify-content:center;align-items:center;margin:0;padding-top:1.05cqw;font-size:3.45cqw;font-weight:800;color:#281852;text-shadow:0 0 3px white,0 0 5px white,0 0 9px #fff}
+#notice.error{color:#8d0c29}
+.primary{align-self:center;width:100%;min-height:12.3cqw;border-radius:8cqw;line-height:1.25;background:linear-gradient(180deg,#ff9180 0%,#ff4239 23%,#ef1930 55%,#d80a27 87%,#fc4551);border:.75cqw solid #ffe691;box-shadow:0 0 0 .44cqw #ce5a16,0 1.12cqw 0 .52cqw #961035,0 2.1cqw 1.4cqw .4cqw #34105f55,inset 0 .52cqw 0 #ffd7ac90,inset 0 -.6cqw 0 #b60028;color:#fffdec;font-size:5cqw;text-shadow:0 .5cqw .3cqw #8d012d,0 0 1cqw #d61829;letter-spacing:.08em}
+.primary::before,.primary::after{content:"";position:absolute;left:8%;width:3.1cqw;height:3.1cqw;background:#fff1a2;clip-path:polygon(50% 0,65% 34%,100% 40%,73% 64%,80% 100%,50% 82%,20% 100%,27% 64%,0 40%,35% 34%)}
+.primary::after{left:auto;right:8%}
+#go{height:13.9cqw;font-size:6cqw}
+.pair{display:flex;width:100%;gap:2.7cqw;margin-top:4.3cqw}
+.pair button,.circle{border-radius:8cqw;min-height:10.7cqw;flex:1;line-height:1.2;color:#fffefa;border:.49cqw solid #fff3bc;background:linear-gradient(#9967e8,#6b3dbc 44%,#492894 90%);font-size:3.96cqw;padding:0 1cqw;text-shadow:0 .45cqw .26cqw #371558;box-shadow:0 0 0 .4cqw #441769,0 .94cqw 0 .45cqw #361057,0 1.5cqw 1.5cqw #36207655,inset 0 .55cqw .4cqw #ffffff48}
+.pair button:last-child{background:linear-gradient(#517ae9,#3754c4 45%,#283396 93%)}
+.pair button:last-child svg{width:7cqw;height:7cqw}
+.circle{min-width:0;width:10cqw;height:10cqw;min-height:0;padding:0;position:absolute}
+#pausePlay{bottom:3.8cqw;right:3.8cqw;opacity:.93}
+#hud{position:absolute;top:4.1cqw;left:3.8cqw;right:3.8cqw;display:flex;justify-content:space-between;pointer-events:none}
+.pill{min-width:23%;padding:1.4cqw 2.7cqw;border:.45cqw solid #ffe4a4;border-radius:4cqw;background:linear-gradient(180deg,#9a3a66f5,#43134df0);box-shadow:0 .8cqw 0 #48183b,0 1.3cqw 3cqw #13052d55;color:#fff;text-align:center;text-shadow:0 .5cqw 1cqw #321044}
+.pill small{display:block;font-weight:800;color:#ffe8b2;font-size:3.1cqw;line-height:1.35;letter-spacing:.24cqw}.pill strong{font-size:5.9cqw;font-variant-numeric:tabular-nums;line-height:1.1}
+#hint{position:absolute;left:50%;top:41.5%;transform:translate(-50%,-50%);padding:1.95cqw 4cqw;border:1px solid #fff9;border-radius:8cqw;background:#28105a88;font-size:3.85cqw;font-weight:900;letter-spacing:1px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 6px #21003c}
+#hint.hide{opacity:0;transition:opacity .3s}
+#tap{outline-offset:-5px!important;cursor:pointer}
+#overlay{align-items:center;justify-content:center;background:#10032da6}
+dialog{border:0;padding:0;background:none;color:white;max-width:none;max-height:none;overflow:visible}
+dialog::backdrop{background:#10032dac}
+.sheet{width:86cqw;max-height:165cqw;overflow:auto;position:relative;text-align:center;padding:6.8cqw 5.6cqw 7cqw;border:.7cqw solid #ffeda7;border-radius:6.9cqw;box-shadow:0 1.5cqw 0 #441051,0 3cqw 8cqw #14072d70,inset 0 .75cqw 0 #c490ed9c;background:radial-gradient(ellipse at top,#8e44ba,#472583 53%,#251755);font-weight:700;font-size:4cqw;scrollbar-width:thin}
+h2{display:flex;align-items:center;justify-content:center;gap:1.9cqw;font-size:6.25cqw;line-height:1.3;margin:0;color:#fff1af;text-shadow:0 .66cqw .4cqw #51133f}
+h2 svg{width:8.2cqw;height:8.2cqw}
+.x{right:3.1cqw;top:3.1cqw;width:8.9cqw;height:8.9cqw}
+ol{text-align:left;padding:0;margin:5cqw 0 6cqw;list-style:none;counter-reset:task}
+li{padding-left:9.3cqw;position:relative;line-height:1.5;margin:4cqw 0;font-weight:500;color:#f5ecff}
+li:before{counter-increment:task;content:counter(task);position:absolute;left:0;top:.25cqw;width:6.8cqw;height:6.8cqw;line-height:6.8cqw;text-align:center;border-radius:50%;background:linear-gradient(#ffffb3,#ffb526);color:#7c2622;font-size:4.1cqw;font-weight:900}
+li b{display:block;color:#ffeba4;font-size:4.55cqw;font-weight:900;margin-bottom:.5cqw}
+.resultName{margin:4cqw auto;font-size:4.35cqw;overflow-wrap:anywhere}
+.total{margin:1cqw 0;color:#ffe990;font-size:5.3cqw}
+.total strong{font-size:15cqw;line-height:1;letter-spacing:-.04em;color:white;text-shadow:0 1cqw 0 #6a1c67}
+.summary{margin:3cqw auto 6cqw;color:#ffebb0}
+.plain{width:100%;background:transparent;margin-top:5.5cqw;color:#e9dbff;font-size:3.7cqw;padding:1.2cqw}
+#scope,#myRank{margin:3cqw 0;color:#f2ddff;font-size:3.55cqw}
+#myRank{color:#fff0b3;font-size:4cqw;margin-bottom:5cqw}
+.heads,.row{display:grid;grid-template-columns:16% minmax(0,1fr) 26%;column-gap:2%;align-items:center}
+.heads{color:#ffe89a;font-size:3.45cqw;padding:2cqw 0}
+.heads span:nth-child(2),.row b{text-align:left}
+#scores{background:#190b473d;border-radius:3.25cqw;max-height:81cqw;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.row{font-size:4cqw;min-height:11.5cqw;border-bottom:1px solid #c4acff33;font-variant-numeric:tabular-nums}
+.row b{overflow-wrap:anywhere;padding:.75cqw 0}
+.row em{font-style:normal;font-weight:900}
+.row .medal{justify-self:center;display:grid;place-items:center;width:7cqw;height:7cqw;font-size:4cqw;background:linear-gradient(#fffda1,#ffab13);border:.5cqw solid #fff0a1;border-radius:50%;color:#87440b;box-shadow:0 .5cqw .4cqw #1e0f55}
+.row .m2{background:linear-gradient(white,#adc8ea);border-color:#eef4ff;color:#293b71}
+.row .m3{background:linear-gradient(#ffda9b,#e98651);border-color:#ffc595;color:#82290b}
+.row.mine{background:#ffbee334}
+.empty{margin:0;line-height:1.8;padding:6cqw 2cqw;color:#f5edff}
+body:has(#menu[open]) #play{pointer-events:none}
+@media (max-height:450px) and (orientation:landscape){input{font-size:4.5cqw}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="shine" x1="0" x2="0" y2="1"><stop stop-color="#fffcac"/><stop offset=".55" stop-color="#ffd739"/><stop offset="1" stop-color="#ff8e13"/></linearGradient>
+ <linearGradient id="paper" x1="0" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#9be6ff"/></linearGradient>
+ <symbol id="book" viewBox="0 0 48 48">
+ <path d="M3 10Q13 6 24 12Q35 6 45 10V40Q34 37 24 42Q15 37 3 40Z" stroke="#144889" stroke-width="3" fill="#229bd7" stroke-linejoin="round"/>
+ <path d="M6 6Q15 3 24 10Q33 3 42 6V35Q31 33 24 39Q17 33 6 35Z" fill="url(#paper)" stroke="#fff9e0" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M24 10V38M10 14L19 16M10 21L19 23M10 28L19 30M29 16L38 14M29 23L38 21M29 30L38 28" stroke-linecap="round" stroke-width="2.8" stroke="#4283ca"/>
+ <path d="M31 6V21L34 18L37 20V5Z" fill="#f43643"/>
+ </symbol>
+ <symbol id="trophy" viewBox="0 0 48 48">
+ <path d="M14 10H3Q3 25 18 25M34 10H45Q45 25 30 25" fill="none" stroke="#ffd03d" stroke-width="4.4" stroke-linejoin="round"/>
+ <path d="M11 5H37Q37 24 27 29V34Q28 37 35 38V42H13V38Q20 37 21 34V29Q11 24 11 5Z" fill="url(#shine)" stroke="#f8991b" stroke-width="2"/>
+ <path d="M12 5H37M13 40H35" stroke="#ffe79b" stroke-width="4" stroke-linecap="round"/>
+ <path fill="#d96910" d="M24 9L26.5 14L32 15L28 19L29 25L24 22L19 25L20 19L16 15L21.5 14Z"/>
+ <path fill="#fff8b9" d="M24 8L26.5 13L32 14L28 18L29 24L24 21L19 24L20 18L16 14L21.5 13Z"/>
+ </symbol>
+ <symbol id="user" viewBox="0 0 48 48"><circle cx="24" cy="15" r="10"/><path d="M5 41C5 20 43 20 43 41Q26 45 5 41Z"/></symbol>
+ <symbol id="pause" viewBox="0 0 48 48"><rect x="10" y="6" width="10" height="36" rx="4" fill="#fff4bc"/><rect x="28" y="6" width="10" height="36" rx="4" fill="#fff4bc"/></symbol>
+ <symbol id="close" viewBox="0 0 48 48"><path d="M12 12L36 36M36 12L12 36" stroke="#fff" stroke-linecap="round" stroke-width="7"/></symbol>
+</defs>
+</svg>
+<main id="stage" class="lobby">
 <canvas id="game" aria-label="聖誕禮物疊疊樂" width="720" height="1280"></canvas>
-<div id="hud"><div class="pill"><small>目前堆疊</small><strong id="score">0</strong></div><div class="pill"><small>最高紀錄</small><strong id="best">0</strong></div></div>
-<div id="hint">✦　點擊畫面放下禮物　✦</div><div id="tap" role="button" tabindex="0" aria-label="點擊放下禮物"></div>
-<div id="overlay"><div id="panel"><h1 id="endTitle">禮物塔倒塌了！</h1><p>這次成功站立的禮物</p><div id="finalCount">0</div><p>個聖誕禮物</p><button id="restart">再玩一次</button></div></div>
+<div id="play">
+ <div id="hud"><div class="pill"><small>目前堆疊</small><strong id="score">0</strong></div><div class="pill"><small>最高紀錄</small><strong id="best">0</strong></div></div>
+ <div id="hint">✦　點擊畫面放下禮物　✦</div>
+ <div id="tap" role="button" tabindex="0" aria-label="點擊放下禮物"></div>
+ <button type="button" class="circle" id="pausePlay" aria-label="暫停與選單"><svg><use href="#pause"/></svg></button>
 </div>
+<section id="home" aria-label="玩家設定">
+ <h1 aria-label="聖誕禮物疊疊樂">
+  <svg viewBox="0 0 720 364" aria-hidden="true">
+   <defs>
+    <linearGradient id="snowText" x1="0" y1="0" x2="0" y2="1"><stop stop-color="white"/><stop offset=".6" stop-color="#fffbe5"/><stop offset="1" stop-color="#ffe18a"/></linearGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffec8"/><stop offset=".47" stop-color="#ffec61"/><stop offset=".51" stop-color="#ffda36"/><stop offset="1" stop-color="#ff9a15"/></linearGradient>
+    <g id="topWord" font-size="119">
+     <text transform="translate(158 158) rotate(-8)">聖</text><text transform="translate(292 142) rotate(-3)">誕</text>
+     <text transform="translate(427 142) rotate(3)">禮</text><text transform="translate(560 158) rotate(8)">物</text>
+    </g>
+    <g id="bottomWord" font-size="137">
+     <text transform="translate(209 294) rotate(-6)">疊</text><text transform="translate(360 301)">疊</text><text transform="translate(510 294) rotate(6)">樂</text>
+    </g>
+    <g id="bothWords"><use href="#topWord"/><use href="#bottomWord"/></g>
+    <path id="snowCap" d="M0 17Q-1 4 19 7Q26 -2 46 4Q60 -2 71 4Q102 4 102 15Q102 26 87 20L75 20Q68 20 68 26C68 37 57 36 57 26Q57 20 46 21L28 21Q25 30 16 22Q0 26 0 17Z"/>
+   </defs>
+   <g stroke-linejoin="round" stroke-linecap="round" text-anchor="middle">
+    <use href="#bothWords" transform="translate(0 11)" stroke="#401458" stroke-width="29"/>
+    <use href="#bothWords" transform="translate(0 7)" stroke="#ffbf43" stroke-width="26"/>
+    <use href="#bothWords" stroke="#fff4be" stroke-width="25"/>
+    <use href="#bothWords" transform="translate(0 5)" stroke="#901437" stroke-width="20"/>
+    <use href="#bothWords" stroke="#da152c" stroke-width="16"/>
+    <use href="#bothWords" transform="translate(0 3)" stroke="#b80e21" stroke-width="2"/>
+    <use href="#topWord" stroke="#a80925" stroke-width="1.65" fill="url(#snowText)"/>
+    <use href="#bottomWord" stroke="#a51220" stroke-width="1.3" fill="url(#goldText)"/>
+   </g>
+   <g stroke="#d7edff" stroke-width="2" fill="url(#paper)">
+    <use href="#snowCap" transform="translate(84 52) rotate(-10)"/>
+    <use href="#snowCap" transform="translate(239 22) rotate(-2) scale(.84)"/>
+    <use href="#snowCap" transform="translate(514 38) rotate(8)"/>
+   </g>
+  </svg>
+ </h1>
+ <form id="profile" novalidate>
+  <label class="field" for="name"><svg aria-hidden="true"><use href="#user"/></svg><input id="name" placeholder="輸入玩家暱稱" aria-label="玩家暱稱" autocomplete="off" enterkeyhint="go" maxlength="24" required></label>
+  <p id="notice" aria-live="polite"></p>
+  <button type="submit" class="primary" id="go" disabled>開始遊戲</button>
+  <div class="pair">
+   <button type="button" id="instructions"><svg aria-hidden="true"><use href="#book"/></svg>玩法說明</button>
+   <button type="button" id="ranks"><svg aria-hidden="true"><use href="#trophy"/></svg>排行榜</button>
+  </div>
+ </form>
+</section>
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+ <div class="sheet" id="panel">
+  <h2 id="endTitle">禮物塔倒塌了！</h2>
+  <p class="resultName" id="resultName"></p>
+  <div class="total"><strong id="finalCount">0</strong> 層</div>
+  <p id="summary" class="summary"></p>
+  <button class="primary" id="restart">再玩一次</button>
+  <div class="pair"><button id="homeButton">回到首頁</button><button id="endRanks"><svg aria-hidden="true"><use href="#trophy"/></svg>排行榜</button></div>
+ </div>
+</div>
+<dialog id="menu" aria-labelledby="menuTitle">
+ <div class="sheet">
+  <button class="circle x" aria-label="關閉選單" id="menuClose"><svg><use href="#close"/></svg></button>
+  <h2 id="menuTitle">暫停遊戲</h2><p class="resultName" id="userCaption"></p>
+  <button id="resume" class="primary">繼續遊戲</button>
+  <div class="pair"><button id="howMenu">玩法說明</button><button id="rankMenu">排行榜</button></div>
+  <button class="plain" id="switchUser">結束本局並更換玩家</button>
+ </div>
+</dialog>
+<dialog id="help" aria-labelledby="helpTitle">
+ <div class="sheet">
+  <button class="circle x" aria-label="關閉玩法說明" id="helpClose"><svg><use href="#close"/></svg></button>
+  <h2 id="helpTitle"><svg aria-hidden="true"><use href="#book"/></svg>玩法說明</h2>
+  <ol>
+   <li><b>看準時機放手</b>點一下畫面或按空白鍵，禮盒會沿著放手時的角度落下。</li>
+   <li><b>對準最上層的中央</b>第一盒落在雪地上。接下來盡量疊在中央，越靠邊越容易倒。</li>
+   <li><b>挑戰最高紀錄</b>塔越高晃得越大，夾爪也會加速。禮盒掉落或塔倒就結算，每個暱稱只取最高層數。</li>
+  </ol>
+  <button class="primary" id="gotIt">知道了</button>
+ </div>
+</dialog>
+<dialog id="board" aria-labelledby="rankTitle">
+ <div class="sheet">
+  <button class="circle x" aria-label="關閉排行榜" id="rankClose"><svg><use href="#close"/></svg></button>
+  <h2 id="rankTitle"><svg aria-hidden="true"><use href="#trophy"/></svg>排行榜</h2>
+  <p id="scope"></p>
+  <div class="heads"><span>名次</span><span>玩家暱稱</span><span>最高層數</span></div>
+  <div id="scores" aria-live="polite"></div>
+  <p id="myRank"></p>
+  <button type="button" id="back" class="primary">返回</button>
+ </div>
+</dialog>
+</main>
 <script>
 (()=>{'use strict';
 const W=720,H=1280,cv=document.getElementById('game'),ctx=cv.getContext('2d');
@@ -445,12 +605,216 @@ function rubbleStep(dt){
  for(const p of points)solvePosition(p);
 }
 
+
+// Layer the holiday decorations behind the playable objects. Scenery uses
+// world coordinates, while snowflakes and the sleigh move in a distant layer.
+let winterClock=0,treeArt,garland,lights=[],flakes=[],glints=[];
+function circle(q,x,y,r,paint){
+ q.beginPath();q.arc(x,y,r,0,Math.PI*2);q.fillStyle=paint;q.fill();
+}
+function glow(q,x,y,r,color){
+ const f=q.createRadialGradient(x,y,0,x,y,r);
+ f.addColorStop(0,color);f.addColorStop(1,color.slice(0,7)+'00');circle(q,x,y,r,f);
+}
+function holidayStar(q,x,y,r,points=5){
+ q.save();q.translate(x,y);
+ const gradient=q.createLinearGradient(0,-r,0,r);
+ gradient.addColorStop(0,'#fffff2');gradient.addColorStop(.35,'#ffeb73');gradient.addColorStop(1,'#ff950f');
+ q.beginPath();
+ for(let i=0;i<points*2;i++){
+  const t=Math.PI*i/points,h=i%2?r*.47:r;q.lineTo(h*Math.sin(t),-h*Math.cos(t))
+ }
+ q.closePath();q.strokeStyle='#ec7109';q.lineJoin='round';q.lineWidth=r*.19;q.stroke();q.fillStyle=gradient;q.fill();
+ q.lineWidth=r*.052;q.strokeStyle='#ffffcd';q.stroke();
+ q.beginPath();q.moveTo(0,-r);q.lineTo(0,0);q.lineTo(-.43*r,-.34*r);
+ q.fillStyle='#fffecd';q.fill();q.restore();
+}
+function ornament(q,x,y,r,type){
+ const col=[['#ffc4a3','#ff3932','#b40019','#6e0930'],['#fffec7','#ffdf4a','#ff8510','#953228'],['#95ffff','#19d5d2','#017fa5','#2d2d6e']][type%3];
+ const grad=q.createRadialGradient(x-r*.35,y-r*.46,r*.02,x,y,r);
+ col.forEach((v,i)=>grad.addColorStop([0,.37,.8,1][i],v));
+ q.fillStyle='#ffc443';q.fillRect(x-r*.27,y-r*1.2,r*.54,r*.43);
+ circle(q,x,y,r,grad);
+ circle(q,x-r*.32,y-r*.44,r*.17,'#fffde6');
+ if(r>15){
+  q.save();q.translate(x,y);q.rotate(.24);q.beginPath();q.moveTo(-.92*r,0);
+  q.quadraticCurveTo(0,.6*r,.92*r,0);q.strokeStyle='#ffe688';q.lineWidth=r*.11;q.stroke();
+  q.restore();
+ }
+}
+function winterArt(){
+ let seed=636;
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+ // Fir branches and holiday lights framing the top of the play field.
+ garland=surface(720,205);const q=garland.getContext('2d');
+ function stem(x,y,angle,length,green){
+  q.save();q.translate(x,y);q.rotate(angle);q.lineCap='round';
+  q.strokeStyle=green;q.lineWidth=length*.12;q.beginPath();q.moveTo(0,0);q.lineTo(length,0);q.stroke();
+  for(const side of [-1,1]){
+   for(let k=0;k<14;k++){
+    const p=k*length*.063,dr=length*(.18+rand()*.17)*(1-k*.04);
+    q.lineWidth=length*.061;
+    q.beginPath();q.moveTo(p,0);q.lineTo(p+dr*1.1,side*dr);q.stroke();
+   }
+  }
+  q.restore();
+ }
+ for(const dir of [1,-1]){
+  q.save();if(dir===-1){q.translate(W,0);q.scale(-1,1)}
+  const curve=x=>59-64*(x/360)**.64;
+  for(let layer=0;layer<3;layer++)for(let x=358;x>-5;x-=6){
+   const angle=1.25+rand()*1.8;
+   const colors=[['#072838','#093f43'],['#0a5843','#08704a'],['#159758','#399d58','#42bc80']][layer];
+   stem(x,curve(x)-14*layer-9,angle,33+rand()*37,colors[Math.floor(rand()*colors.length)]);
+  }
+  for(const [x,y,r,col] of [[16,66,18,1],[79,92,24,0],[140,41,14,2],[201,63,17,1],[254,17,13,0],[315,31,9,0]]){
+   q.strokeStyle='#fce480';q.lineWidth=2;q.beginPath();q.moveTo(x,curve(x)-3);q.lineTo(x,y-r);q.stroke();
+   ornament(q,x,y,r,col);
+  }
+  for(let i=0;i<9;i++){
+   const x=i*40+26,y=curve(x)+14*Math.sin(i*1.8)+2;
+   const color=['#ffd931','#fff5b3','#ff5324','#37f9ff'][i%4];
+   glow(q,x,y,21,color+'aa');circle(q,x,y,6,color);circle(q,x,y,3.7,'#ffffec');
+   lights.push([dir===1?x:W-x,y,color]);
+  }
+  q.strokeStyle='#ffffad';q.lineWidth=1.8;q.beginPath();q.moveTo(33,75);q.lineTo(33,140);q.stroke();
+  glow(q,33,151,48,'#ffd52d9f');holidayStar(q,33,151,15);
+  q.restore();
+ }
+ // Tree in the snow, with layered boughs, snowcaps and gilded swags.
+ treeArt=surface(720,545);const a=treeArt.getContext('2d');a.translate(0,90);
+ function tree(x,y,scale){
+  a.save();a.translate(x,y);a.scale(scale,scale);a.lineJoin='round';
+  a.save();a.scale(1,.16);glow(a,0,0,112,'#43379299');a.restore();
+  a.fillStyle='#572c38';a.fillRect(-12,-43,24,40);
+  for(let i=0;i<6;i++){
+   const w=117-i*15,h=-28-i*46;
+   const g=a.createLinearGradient(-w,h-35,w,h-15);
+   g.addColorStop(0,'#062a51');g.addColorStop(.38,'#075e54');g.addColorStop(.73,'#079367');g.addColorStop(1,'#024864');
+   for(let snow=0;snow<2;snow++){
+    const offset=snow?-23:0,wide=w*(snow?.91:1);
+    a.beginPath();a.moveTo(0,h-95);
+    a.quadraticCurveTo(-wide*.54,h-29+offset,-wide,h-9+offset+rand()*8);
+    for(let j=0;j<7;j++){
+     const ax=-wide+j*wide*2/7;
+     a.quadraticCurveTo(ax+wide/7,h+5+offset+(13+rand()*8)*Math.sin((j+.5)*Math.PI/7),ax+wide*2/7,h-9+offset+rand()*8);
+    }
+    a.quadraticCurveTo(wide*.55,h-32+offset,0,h-95);
+    a.fillStyle=snow?'#86c9ee':g;a.fill();
+    if(snow){
+     const ice=a.createLinearGradient(-w,h-20,w,h-40);
+     ice.addColorStop(0,'#85afe6');ice.addColorStop(.36,'#c7f2ff');ice.addColorStop(1,'#ffffff');
+     a.save();a.translate(0,-5);a.fillStyle=ice;a.fill();a.restore();
+    }
+   }
+   const line=t=>h-12-24*(t*t)+t*9*(i%2?-1:1);
+   a.beginPath();for(let j=-20;j<=20;j++)a.lineTo(j*w*.041,line(j/20));
+   a.strokeStyle='#f99e39';a.lineWidth=3;a.stroke();
+   for(let j=0;j<=8-i;j++){
+    const t=j*2/(8-i)-1,l=t*w*.82,top=line(t);
+    glow(a,l,top,17,'#ffc645da');circle(a,l,top,3.7,'#fffcd6');
+   }
+   for(let j=0;j<(i>3?2:3);j++){
+    const t=(j-1)*.59+.14*Math.sin(i*2+j);
+    ornament(a,t*w,line(t)+9,11-i*.53,(j+i)%3);
+   }
+  }
+  glow(a,0,-341,43,'#ffe45be0');holidayStar(a,0,-341,24);a.restore();
+ }
+ tree(68,315,.93);
+ for(const d of [-1,1]){
+  const x=d<0?24:694;
+  glow(a,x,d<0?246:213,73,'#ffb92952');
+ }
+ for(let i=0;i<112;i++)flakes.push([rand()*W,rand()*H,1.15+rand()**3*3.35,20+rand()*45,rand()*6]);
+ for(let i=0;i<32;i++)glints.push([rand()*W,rand()*755,rand()*7]);
+}
+function sparkle(x,y,size,light){
+ ctx.fillStyle=light;ctx.beginPath();ctx.moveTo(x,y-size);
+ ctx.quadraticCurveTo(x+size*.12,y-size*.13,x+size*.8,y);
+ ctx.quadraticCurveTo(x+size*.12,y+size*.13,x,y+size);
+ ctx.quadraticCurveTo(x-size*.12,y+size*.13,x-size*.8,y);
+ ctx.quadraticCurveTo(x-size*.12,y-size*.13,x,y-size);ctx.fill();
+}
+// Original cut-paper silhouettes. Each reindeer has articulated running legs
+// and a separate harness. The team always leads the sleigh.
+const silhouette='#211649';
+let silhouettes;
+function prepareTeam(){
+ if(typeof Path2D==='undefined')return;
+ silhouettes=[
+  'M-57 0 Q-67 8 -73 -8 Q-64 -6 -55 -13 Q-49 -23 -27 -19 Q-4 -15 9 -20 Q19 -26 25 -45 L28 -54 Q20 -54 19 -66 Q29 -64 32 -60 Q42 -69 50 -58 L64 -53 Q66 -47 60 -46 L47 -45 Q40 -43 37 -30 Q34 -15 24 -2 Q15 7 -3 5 Q-22 4 -35 2 Q-43 12 -57 0 Z',
+  'M-83 -4 Q-62 -4 -57 2 Q-47 18 -23 18 L27 18 Q54 18 65 -8 C82 -17 84 3 73 5 Q78 -12 60 13 Q54 28 36 30 L-43 30 Q-66 27 -67 10 L-77 3 Q-87 9 -89 1 Q-90 -5 -83 -4Z',
+  'M-71 4 Q-86 -22 -55 -35 L-63 -47 L-45 -42 L-32 -51 L-34 -37 Q-13 -35 -14 -10 Q-5 -36 6 -36 L3 -44 Q-6 -51 -4 -61 L-24 -55 L-28 -58 Q-18 -83 2 -78 Q18 -79 21 -63 L25 -60 L24 -54 L28 -49 L24 -46 L25 -35 L17 -30 Q26 -22 43 -28 Q50 -36 53 -31 Q60 -26 50 -20 Q38 -12 25 -11 Q43 -12 42 21 L-36 21Z'
+ ].map(d=>new Path2D(d));
+}
+function flight(t,home){
+ if(!silhouettes)return;
+ const cycle=home?19:23,age=(t+(home?3.8:cycle-3.6))%cycle;
+ if(age>=8.6)return;
+ const num=Math.floor((t+(home?3.8:cycle-3.6))/cycle);
+ const progress=age/8.6;
+ ctx.save();ctx.translate(num%2?W:0,0);if(num%2)ctx.scale(-1,1);
+ const x=-99+1220*progress,y=(home?518:606)-progress*86+12*Math.sin(progress*6);
+ ctx.translate(x,y);ctx.scale(.62,.62);ctx.rotate(-.06);
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=silhouette;
+ function line(w,...coords){
+  ctx.beginPath();ctx.moveTo(coords[0],coords[1]);
+  for(let i=2;i<coords.length;i+=2)ctx.lineTo(coords[i],coords[i+1]);
+  ctx.lineWidth=w;ctx.stroke();
+ }
+ for(let i=0;i<3;i++){
+  const offset=i===2?-530:-184*(i+1),dy=i===2?25+5*Math.sin(5*t-4.5):9*Math.sin(5*t-(i+1)*1.5);
+  ctx.beginPath();ctx.moveTo(offset+33,dy-29);ctx.quadraticCurveTo(offset+107,dy+8,-184*i+29,-26+9*Math.sin(5*t-i*1.5));ctx.lineWidth=2.4;ctx.stroke();
+ }
+ for(let i=2;i>=0;i--){
+  const phase=5*t-i*1.5;
+  ctx.save();ctx.translate(-184*i,9*Math.sin(phase));ctx.rotate(.067*Math.cos(phase));
+  ctx.fill(silhouettes[0]);
+  line(4,36,-58,24,-74,8,-80,1,-94);line(3.6,19,-76,16,-89);line(3.7,10,-80,-3,-83);
+  line(4,40,-59,39,-78,32,-90);line(3.5,39,-76,48,-86);line(3,33,-68,30,-83);
+  for(const dir of [-1,1])for(const side of [-1,1]){
+   ctx.save();ctx.translate(dir>0?14:-42,-4);ctx.rotate(-dir*(.95+.44*Math.sin(phase+side*1.2)));
+   line(10,0,0,dir*4,14);line(6,dir*4,14,dir*7,22,dir*1,32,dir*5,48);line(5.3,dir*5,48,dir*10,49);ctx.restore();
+  }
+  if(i===0){glow(ctx,63,-52,17,'#ff44128a');circle(ctx,63,-52,5,'#ff3731');ctx.fillStyle=silhouette}
+  ctx.restore();
+ }
+ ctx.save();ctx.translate(-546,18+5*Math.sin(5*t-4.5));
+ ctx.fill(silhouettes[2]);circle(ctx,-26,-56,6.5,silhouette);ctx.fill(silhouettes[1]);
+ line(5,-44,28,-48,41);line(5,32,27,40,41);
+ ctx.beginPath();ctx.moveTo(-69,41);ctx.lineTo(57,41);ctx.quadraticCurveTo(79,41,77,25);ctx.lineWidth=5;ctx.stroke();
+ for(let i=0;i<18;i++){
+  const p=(i/18+t*.29)%1;
+  ctx.globalAlpha=(1-p)*.87;sparkle(-79-p*220,16+Math.sin(i*12+t)*22*p,3+4*(i%2),'#fff8bd');
+ }
+ ctx.restore();ctx.restore();
+}
+function holiday(t,home){
+ ctx.save();
+ if(cam<565)ctx.drawImage(treeArt,0,720+cam);
+ for(const [x,y,p] of glints){
+  const blink=Math.pow(.5+.5*Math.sin(t*1.5+p*12),5);
+  if(blink>.05){ctx.globalAlpha=blink*.87;sparkle(x,y,4+p,'#fff8dd')}
+ }
+ ctx.globalAlpha=1;
+ for(const [x,y,r,v,p] of flakes){
+  ctx.globalAlpha=.38+.27*Math.sin(p*3.8+t*1.2);
+  circle(ctx,x+14*Math.sin(p+t*.62),(y+v*t+cam*.11)%(H+12)-6,r,'#ffffff');
+ }
+ ctx.globalAlpha=1;flight(t,home);
+ ctx.translate(0,home?0:-58);
+ ctx.drawImage(garland,0,0);
+ for(const [x,y,c] of lights)glow(ctx,x,y,10+6*Math.sin(t*2+x),c+'e8');
+ ctx.restore();
+}
+
 const floorY=1160, STACK_TRIGGER_Y=704,HOLD_SCREEN_Y=350;
 const baseDepth=base*depthScale/2;
 let placed=[],active,falling,state,last,time,cam,camTarget,phase,sway,clawOpen;
 let openStart,openFrom,openTo,openDuration,collapseParts=[],collapseTimer=0;
 let best=0,bag=[],previous=-1;
-try{best=Math.max(0,Number(localStorage.getItem('giftStack.best'))||0)}catch{}
+
 function ease(t){t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}
 function speed(n){return n<=8?1+(n-1)/7:Math.min(3,2+(n-8)/8)}
 function animateOpen(to,duration){openFrom=clawOpen;openTo=to;openStart=time;openDuration=duration}
@@ -466,7 +830,7 @@ function makeGift(){
 }
 function hud(){scoreEl.textContent=placed.length;bestEl.textContent=best}
 function heldYaw(){return Math.max(-Math.PI/4,Math.min(Math.PI/4,-sway*2.21))}
-function reset(){
+function reset(){bag=[];
  placed=[];collapseParts=[];falling=null;cam=camTarget=0;state='ready';
  phase=sway=time=clawOpen=collapseTimer=0;swingLevel=1;fallTime=0;last=null;
  towerPhase=towerTilt=towerGain=towerRate=0;
@@ -635,7 +999,7 @@ function land(g){
  swingLevel=placed.length+1;
  if(best<placed.length){
   best=placed.length;
-  try{localStorage.setItem('giftStack.best',String(best))}catch{}
+  storeScore(best);
  }
  hud();camTarget=Math.max(camTarget,STACK_TRIGGER_Y-topEdge());
  active=makeGift();state='ready';animateOpen(0,.18);
@@ -653,7 +1017,7 @@ function update(dt){
   const target=Math.max(0,STACK_TRIGGER_Y-top.y+80);
   cam+=(Math.min(cam,target)-cam)*(-Math.expm1(-dt*5.5));
   if(collapseTimer>=roundEnd){
-   state='result';overlay.style.display='flex';finalCount.textContent=collapseParts.length-1;
+   state='result';overlay.style.display='flex';finalCount.textContent=collapseParts.length-1;displayResults();
   }
   return;
  }
@@ -674,7 +1038,8 @@ function groundShadow(g){
  ctx.fillStyle=shadow;ctx.fillRect(-110,-110,220,220);ctx.restore();
 }
 function draw(){
- drawBackground();
+ drawBackground();holiday(winterClock,lobby);
+ if(lobby){titlePresents();return}
  if(placed.length)groundShadow(placed[0]);
  if(falling&&!placed.length)groundShadow(falling);
  for(const g of collapseParts)groundShadow(g);
@@ -690,29 +1055,173 @@ function draw(){
  rig.layer(true);
 }
 
-// Use identical physics steps on phones and high refresh displays.
+
 const step=1/180;
-let pending=0;
-function frame(ts){
- if(state==='result'&&collapseTimer>roundEnd+2.4){last=null;requestAnimationFrame(frame);return}
- if(last===null){last=ts;pending=0}
- pending+=clamp((ts-last)/1000,0,.075);last=ts;
- while(pending>=step){update(step);pending-=step}
- draw();requestAnimationFrame(frame);
+let pending=0,lobby=true,loaded=false,player='',records=[],memoryOnly=false;
+const $=id=>document.getElementById(id);
+const stage=$('stage'),nick=$('name'),notice=$('notice'),menu=$('menu'),help=$('help'),board=$('board');
+const tap=$('tap'),restart=$('restart'),form=$('profile');
+const nameKey='giftStack.lastName',recordKey='giftStack.records.v1';
+const normal=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ');
+const valid=s=>s&&[...s].length<=10&&!/[\p{C}<>]/u.test(s)&&/[^\p{M}\s]/u.test(s);
+function read(key,fallback){
+ try{return localStorage.getItem(key)??fallback}catch{memoryOnly=true;return fallback}
 }
-const tap=document.getElementById('tap'),restart=document.getElementById('restart');
-tap.addEventListener('pointerdown',e=>{e.preventDefault();release()});
+function write(key,value){
+ try{localStorage.setItem(key,value)}catch{memoryOnly=true}
+}
+function cleanList(list){
+ if(!Array.isArray(list))return [];
+ return list.filter(p=>p&&typeof p.name==='string'&&valid(p.name)&&Number.isSafeInteger(p.score)&&p.score>0);
+}
+function mergeRecords(list){
+ const rows=new Map();
+ for(const p of records.concat(cleanList(list))){
+  if((rows.get(p.name)?.score||0)<p.score)rows.set(p.name,p);
+ }
+ records=[...rows.values()].sort((a,b)=>b.score-a.score||(a.at||0)-(b.at||0)||a.name.localeCompare(b.name,'zh-Hant'));
+}
+function restoreRecords(){
+ try{mergeRecords(JSON.parse(read(recordKey,'[]')))}catch{}
+}
+function high(name){return records.find(p=>p.name===name)?.score||0}
+function position(name){
+ const value=high(name);
+ return value?records.findIndex(p=>p.score===value)+1:0;
+}
+function storeScore(score){
+ if(!player||!score)return;
+ restoreRecords();
+ if(score>high(player)){
+  mergeRecords([{name:player,score,at:Date.now()}]);
+  write(recordKey,JSON.stringify(records));
+ }
+ best=high(player);
+}
+function note(){
+ notice.classList.remove('error');
+ notice.textContent=memoryOnly?'此瀏覽器只會保留本次紀錄':'本機排行只記錄每個暱稱的最高層數';
+}
+function makeRow(p,n,current){
+ const div=document.createElement('div');div.className='row'+(current===p.name?' mine':'');
+ const medal=document.createElement('em'),who=document.createElement('b'),score=document.createElement('span');
+ medal.textContent=n;
+ if(n<=3)medal.className='medal m'+n;
+ who.textContent=p.name;score.textContent=p.score+' 層';
+ div.append(medal,who,score);return div;
+}
+function drawScores(){
+ const scores=$('scores'),current=lobby?normal(nick.value):player;
+ const rows=document.createDocumentFragment();
+ let rank=0;
+ records.forEach((p,i)=>{
+  if(!i||p.score!==records[i-1].score)rank=i+1;
+  rows.append(makeRow(p,rank,current));
+ });
+ if(!records.length){
+  const empty=document.createElement('p');empty.className='empty';empty.textContent='還沒有紀錄，來挑戰第一名吧！';rows.append(empty);
+ }
+ scores.replaceChildren(rows);
+ $('scope').textContent=(memoryOnly?'本次遊戲':'本機瀏覽器')+'　·　同分並列';
+ $('myRank').textContent=current&&high(current)?current+'　最高 '+high(current)+' 層　·　第 '+position(current)+' 名':'堆得越高，名次越前面！';
+}
+function displayResults(){
+ const title=$('summary');
+ $('resultName').textContent=player;
+ title.textContent='個人最高 '+best+' 層　·　'+(position(player)?'第 '+position(player)+' 名':'再挑戰一次吧！');
+ $('play').inert=true;
+ if(typeof restart.focus==='function')restart.focus({preventScroll:true});
+}
+function pop(node){
+ if(node.open)return;
+ last=null;pending=0;node.showModal();
+}
+function pause(){
+ if(!loaded||lobby||state==='result'||state==='over'||menu.open)return;
+ $('userCaption').textContent=player+'　·　目前 '+placed.length+' 層';
+ pop(menu);
+}
+function openBoard(){
+ restoreRecords();drawScores();pop(board);$('scores').scrollTop=0;
+}
+function closeDialogs(){
+ for(const item of [board,help,menu])if(item.open)item.close();
+}
+function enter(){
+ lobby=false;stage.classList.remove('lobby');$('play').inert=false;
+ best=high(player);reset();winterClock=0;pending=0;
+ if(document.activeElement?.blur)document.activeElement.blur();
+ draw();
+}
+function toLobby(){
+ closeDialogs();lobby=true;stage.classList.add('lobby');$('play').inert=true;
+ reset();winterClock=0;pending=0;note();draw();
+}
+function play(e){
+ e.preventDefault();
+ if(!loaded)return;
+ const name=normal(nick.value);
+ if(!valid(name)){
+  notice.textContent=name?'請使用 1～10 個字，避開特殊符號':'請先輸入玩家暱稱';
+  notice.classList.add('error');nick.focus();return;
+ }
+ nick.value=player=name;write(nameKey,name);restoreRecords();enter();
+}
+function titlePresents(){
+ for(const [x,y,a,idx] of [[83,323,-.26,0],[636,325,.27,2]]){
+  ctx.save();ctx.translate(x,y+4*Math.sin(winterClock*1.85+a*6));ctx.rotate(a);
+  ctx.scale(.55,.55);drawBox(idx,a*1.15);ctx.restore();
+  sparkle(x-14,y-78,14,'#fff1ac');sparkle(x+24,y-66,8,'#fffde6');
+ }
+}
+function paused(){return menu.open||help.open||board.open}
+function frame(ts){
+ requestAnimationFrame(frame);
+ if(paused()||(state==='result'&&collapseTimer>roundEnd+2.4)){
+  last=null;return;
+ }
+ if(last===null){last=ts;pending=0}
+ const dt=clamp((ts-last)/1000,0,.075);last=ts;winterClock+=dt;
+ if(!lobby){
+  pending+=dt;
+  while(pending>=step){update(step);pending-=step}
+ }
+ draw();
+}
+form.addEventListener('submit',play);
+nick.addEventListener('input',note);
+$('instructions').addEventListener('click',()=>pop(help));
+$('howMenu').addEventListener('click',()=>pop(help));
+for(const id of ['ranks','endRanks','rankMenu'])$(id).addEventListener('click',openBoard);
+for(const [popup,ids] of [[board,['back','rankClose']],[help,['gotIt','helpClose']],[menu,['resume','menuClose']]]){
+ for(const id of ids)$(id).addEventListener('click',()=>popup.close());
+ popup.addEventListener('close',()=>{last=null;if(!lobby&&state!=='result'&&!paused())tap.focus({preventScroll:true})});
+}
+$('pausePlay').addEventListener('click',pause);
+$('switchUser').addEventListener('click',toLobby);
+$('homeButton').addEventListener('click',toLobby);
+tap.addEventListener('pointerdown',e=>{e.preventDefault();if(!lobby&&!paused()&&e.button===0){tap.focus({preventScroll:true});release()}});
 tap.addEventListener('contextmenu',e=>e.preventDefault());
-restart.addEventListener('click',()=>reset());
+restart.addEventListener('click',enter);
 window.addEventListener('keydown',e=>{
+ if(e.isComposing||lobby||!loaded||paused())return;
+ if(e.code==='Escape'){pause();return}
  if(e.code!=='Space'&&e.code!=='Enter')return;
+ if(e.target?.tagName==='BUTTON')return;
  e.preventDefault();if(e.repeat)return;
- if(state==='result')reset();else release();
+ if(state==='result')enter();else release();
+});
+window.addEventListener('storage',e=>{
+ if(e.key!==recordKey)return;
+ restoreRecords();if(board.open)drawScores();
+ if(player&&!lobby){best=Math.max(best,high(player));bestEl.textContent=best;if(state==='result')displayResults()}
 });
 document.addEventListener('visibilitychange',()=>{last=null});
+restoreRecords();nick.value=read(nameKey,'');note();
 Promise.all(loading).then(()=>{
- prepareSky();prepareModels();reset();draw();requestAnimationFrame(frame);
-}).catch(()=>{hint.textContent='載入失敗，請重新整理頁面'});
+ prepareSky();prepareModels();winterArt();prepareTeam();reset();draw();
+ loaded=true;$('go').disabled=false;requestAnimationFrame(frame);
+}).catch(()=>{notice.textContent='載入失敗，請重新整理頁面';notice.classList.add('error')});
 
 })();
 </script></body></html>
