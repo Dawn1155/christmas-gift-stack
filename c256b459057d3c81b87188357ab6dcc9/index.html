@@ -51,7 +51,7 @@ h1 img{width:100%}
 .score,.timer,#progress,#pauseBtn,#combo{display:none}
 body:not([data-view="home"]) :is(.best,#help,#welcome){display:none}
 body:not([data-view="home"]) :is(.score,.timer,#progress,#pauseBtn){display:flex}
-[data-view=play] #pool{pointer-events:auto;cursor:crosshair}
+[data-view=play] #pool{pointer-events:auto;cursor:none}
 .score{min-width:calc(var(--size)*2.55)}
 .timer{position:absolute;left:50%;transform:translateX(-50%);padding:0 calc(var(--size)*.3);color:var(--teal)}
 .timer svg{width:1.4em;height:1.4em}
@@ -614,7 +614,7 @@ function home(){
 }
 function start(){
   unlock();ding('bubble');popup.close();modal='';setView('play');world=new Round();
-  layout();world.seed();stamp=performance.now();pressTime=-1000;pool.focus({preventScroll:true});
+  layout();world.seed();world.net={x:.5,y:.56,at:-1};stamp=performance.now();pressTime=-1000;pool.focus({preventScroll:true});
   hud();notice('點一下，撈金魚！',1250)
 }
 function hud(){
@@ -713,16 +713,20 @@ document.addEventListener('keydown',e=>{
 pool.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary)return;
   e.preventDefault();pool.focus({preventScroll:true});focusFish=null;
-  scoop(e.clientX,e.clientY);
+  moveNet(e);scoop(e.clientX,e.clientY);
 };
-pool.onpointermove=e=>{if(e.pointerType==='mouse'){mouse={x:e.clientX,y:e.clientY};focusFish=null}};
-pool.onpointerleave=()=>{mouse=null};
+function moveNet(e){
+  if(view!=='play'||!e.isPrimary)return;
+  focusFish=null;world.net.x=bound(e.clientX/W,0,1);world.net.y=bound(e.clientY/H,0,1)
+}
+pool.onpointermove=moveNet;
 function scoop(x,y){
   const now=performance.now();
   if(view!=='play'||now-pressTime<160)return;
   tick(now);if(view!=='play')return;
   pressTime=now;unlock();
   const hit=world.scoop(x,y);if(!hit)return;
+  world.net={x:x/W,y:y/H,at:world.elapsed};
   if(hit.bomb){blip(175,32,.45,0,.16,'sawtooth');blip(380,48,.22);focusFish=null}
   const n=hit.fish.length;
   if(hit.puffer)hit.puffer.puffAt=world.elapsed;
@@ -956,8 +960,7 @@ function drawFish(dt){
     }
   }
   c.globalAlpha=1;
-  if(focusFish&&world.visible(focusFish)&&world.fish.includes(focusFish))aim(c,focusFish.x,focusFish.y,48*focusFish.s,1);
-  if(world.elapsed>=world.broken&&mouse&&view==='play')aim(c,mouse.x,mouse.y,Math.max(41,u*76),.56)
+
 }
 function bark(){
   if(!enabled||!ac)return;
@@ -1014,13 +1017,25 @@ function danger(c){const b=world.bomb,t=world.elapsed;if(b)mine(c,b,t);
   c.save();c.fillStyle='#852225ee';c.fillRect(W/2-91,world.hi-42,182,35);c.fillStyle='white';c.textAlign='center';c.font='bold 17px sans-serif';c.fillText('換網中  '+(world.broken-t).toFixed(1)+' 秒',W/2,world.hi-18);c.restore()
  }
 }
+function heldNet(c){
+  if(world.elapsed<world.broken||!world.net)return;
+  const n=world.net;
+  if(focusFish&&world.visible(focusFish)&&world.fish.includes(focusFish)){
+    n.x=focusFish.x/W;n.y=focusFish.y/H
+  }
+  const p=bound((world.elapsed-n.at)/.31,0,1);
+  drawNet(c,{x:n.x*W,y:n.y*H,hit:{}},reduced?0:Math.sin(p*Math.PI)*.68)
+}
 function drawNet(c,fx,q){
   const r=Math.max(41,76*u);
   c.save();c.translate(fx.x,fx.y-26*u*q*q);c.rotate(.66-.17*q);c.scale(r/64,r/64*(1-.28*q*q));
-  c.lineCap='round';c.globalAlpha=Math.min(1,(1-q)*2);
+  c.lineCap='round';c.globalAlpha=fx.hit.bomb?Math.min(1,(1-q)*2):1;
   c.beginPath();c.moveTo(0,60);c.lineTo(0,172);
   c.strokeStyle='#7e3517';c.lineWidth=15;c.stroke();c.strokeStyle='#ffb549';c.lineWidth=10;c.stroke();
-  c.beginPath();c.arc(0,0,58,0,rho);c.fillStyle='#fffad6a0';c.fill();
+  c.beginPath();c.arc(0,0,58,0,rho);c.fillStyle='#fffad631';c.fill();
+  c.save();c.clip();c.rotate(.25);c.beginPath();
+  for(let i=-56;i<=56;i+=14){c.moveTo(i,-60);c.lineTo(i,60);c.moveTo(-60,i);c.lineTo(60,i)}
+  c.strokeStyle='#ffffff70';c.lineWidth=1.2;c.stroke();c.restore();
   ring(c,0,0,60,60,'#952415',9);ring(c,0,0,60,60,'#ff5232',5);ring(c,0,0,61,61,'#ffeeb5',1.8,3.35,5.2);
   if(fx.hit.bomb){
     c.beginPath();for(let i=0;i<20;i++){const a=i*rho/20,r=i%2?21:48;c.lineTo(Math.cos(a)*r,Math.sin(a)*r)}
@@ -1040,7 +1055,7 @@ function drawEffects(dt){
       ring(c,x,y,(60+74*q)*u,(52+53*q)*u,'white',3.5*(1-q));
       ring(c,x,y,(55+58*q)*u,(47+40*q)*u,'#e3ffff',3,0,2.4);
       c.globalAlpha=1;
-      drawNet(c,fx,q);
+      if(hit.bomb&&q<.45)drawNet(c,fx,q/.45);
       for(const f of hit.fish){
         const pull=1-(1-q)**2;
         c.globalAlpha=1-q*q;
@@ -1144,7 +1159,7 @@ function loop(){
     if(!reduced||clock<.15)water(clock);
     ctx.clearRect(0,0,W,H);
     if(view==='home')attract(reduced?0:clock);
-    else{drawFish(dt);puppy(ctx);drawEffects(dt);danger(ctx)}
+    else{drawFish(dt);puppy(ctx);heldNet(ctx);drawEffects(dt);danger(ctx)}
   }
   lastFrame=now;requestAnimationFrame(loop)
 }
