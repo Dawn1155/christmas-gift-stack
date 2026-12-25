@@ -667,7 +667,7 @@ function scoop(x,y){
   const hit=world.scoop(x,y);if(!hit)return;
   if(hit.bomb){blip(175,32,.45,0,.16,'sawtooth');blip(380,48,.22);focusFish=null}
   const n=hit.fish.length;
-  if(hit.puffer)hit.puffer.puff=.5;
+  if(hit.puffer)hit.puffer.puffAt=world.elapsed;
   if(hit.gain){
     ding('hit');
     if(hit.trigger){notice('黃金魚潮！得分 ×2',1300);ding('rush')}
@@ -847,7 +847,9 @@ function drawFish(dt){
     if(f.life<0)continue;
     const {x,y,k,life}=f;
     let s=f.s*Math.min(1,.48+life*2.7);
-    if(f.puff>0){f.puff-=dt;s*=1+.39*Math.sin(f.puff*Math.PI*2)}
+    const age=world.elapsed-(f.puffAt??-2);
+    const burst=age<.68?Math.sin(Math.PI*Math.pow(age/.68,.58)):0;
+    if(k===3)s*=1+(reduced?.12:.46)*burst;
     const a=Math.atan2(f.vy,Math.abs(f.vx))*.7+.05*Math.sin(life*5+f.phase);
     c.globalAlpha=Math.min(1,.35+life*3.7);
     const edgeSpace=Math.min(x,W-x)/f.s-45;
@@ -858,7 +860,37 @@ function drawFish(dt){
       c.fillStyle=g;c.fillRect(x-radius,y-radius,2*radius,2*radius);
       for(let i=0;i<5;i++){const a=i*rho/5+life*1.6;gleam(c,x+Math.cos(a)*56*s,y+Math.sin(a)*40*s,(5+3*Math.sin(life*8+i))*s,'#ffffc7')}
     }
+    if(k===3){
+      c.save();c.translate(x,y);
+      const pulse=reduced?.5:.5+.5*Math.sin(life*4.4+f.phase);
+      const r=(65+9*pulse+12*burst)*s;
+      const glow=c.createRadialGradient(0,0,0,0,0,r);
+      glow.addColorStop(0,'#33006099');glow.addColorStop(.5,'#6c16dfcf');
+      glow.addColorStop(.68,'rgba(236,115,255,'+(.32+.26*pulse)+')');glow.addColorStop(1,'#dd66ff00');
+      c.fillStyle=glow;c.fillRect(-r,-r,r*2,r*2);
+      if(age<.68&&!reduced){
+        const q=age/.68;
+        c.globalAlpha*=1-q*q;
+        ring(c,0,0,(40+76*q)*f.s,(40+76*q)*f.s,'#f9cbff',3*(1-q));
+        for(let i=0;i<16;i++){
+          const a=i*rho/16+f.phase,d=(44+(62+i%5*12)*Math.sqrt(q))*f.s;
+          const bx=Math.cos(a)*d,by=Math.sin(a)*d-34*q*q*f.s,br=(3+i%5)*f.s;
+          ring(c,bx,by,br,br,'#f9daff',1.6);
+          gleam(c,bx-br*.35,by-br*.4,br*.58,'white')
+        }
+      }
+      c.restore()
+    }
     FishArt.draw(c,k,life*(.48+f.speed/209)+f.phase,x,y,s,Math.sign(f.vx)*facing,a);
+    if(k===3){
+      c.save();c.translate(x,y);c.scale(s*Math.sign(f.vx)*facing,s);c.rotate(a);
+      for(let i=0;i<11;i++){
+        const theta=(i+.4)*rho/11;
+        const shine=reduced?.3:Math.max(0,Math.cos(life*5-theta*2))**6;
+        gleam(c,42*Math.cos(theta),42*Math.sin(theta),2+5*shine+5*burst,'#fff4ff')
+      }
+      c.restore()
+    }
     if(k===2){
       gleam(c,x+40*s,y-18*s,(1+Math.sin(life*6)) * 5*s,'#fffbd3');
       gleam(c,x-36*s,y+7*s,(1+Math.cos(life*6)) * 6*s,'#fffbd3')
