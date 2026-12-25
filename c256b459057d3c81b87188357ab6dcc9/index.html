@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#24c7ed">
 <meta name="description" content="來池塘跟小橘貓撈金魚！30 秒內挑戰最高分，累積 15 隻就能掀起黃金魚潮。">
-<title>喵喵撈金魚・夏祭花金魚</title>
+<title>喵喵撈金魚・夏祭音樂版</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.87em' font-size='57'%3E%F0%9F%90%A0%3C/text%3E%3C/svg%3E">
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{font-family:"Arial Rounded MT Bold","PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;--ink:#61301b;--teal:#10637b;--shadow:0 5px 0 #88451e,0 9px 10px #00598155;--edge:clamp(14px,3vw,40px);--size:clamp(48px,7.5vmin,64px);color:var(--ink);font-weight:800}
@@ -183,7 +183,7 @@ strong{color:#ab4216;font-weight:1000}
     <div class="badge score"><svg><use href="#star"/></svg><b id="score">0</b></div>
     <div class="badge timer"><svg><use href="#clock"/></svg><b id="time">0:30</b></div>
     <div class="controls">
-      <button class="round" id="sound" aria-label="關閉音效"><svg><use id="soundIcon" href="#speaker"/></svg></button>
+      <button class="round" id="sound" aria-label="關閉音樂與音效"><svg><use id="soundIcon" href="#speaker"/></svg></button>
       <button class="round" id="help" aria-label="玩法說明">?</button>
       <button class="round" id="pauseBtn" aria-label="暫停"><svg><use href="#pause"/></svg></button>
     </div>
@@ -562,7 +562,7 @@ const local={
 let best=Number(local.get('burstBest',0))||0,enabled=local.get('sound',1)==1,ac;
 function refreshSound(){
   $('soundIcon').setAttribute('href',enabled?'#speaker':'#mute');
-  $('sound').setAttribute('aria-label',enabled?'關閉音效':'開啟音效');
+  $('sound').setAttribute('aria-label',enabled?'關閉音樂與音效':'開啟音樂與音效');
 }
 function unlock(){
   if(!enabled)return;
@@ -572,6 +572,75 @@ function unlock(){
     if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});
   }catch{}
 }
+
+// Lanterns on the pond — 16 bars, 128 bpm
+const beatSec=60/128, eighth=beatSec/2;
+const tune=[
+[76,79,81,0,79,76,74,0],[72,0,76,74,0,69,72,74],
+[76,0,81,84,0,81,79,76],[74,0,71,74,79,0,0,0],
+[76,79,81,0,84,0,81,79],[76,0,72,69,0,72,76,0],
+[74,76,79,0,76,74,71,0],[72,0,0,0,67,69,72,74],
+[81,0,79,76,0,72,76,79],[84,0,81,0,79,76,74,0],
+[77,0,81,79,0,77,76,72],[74,0,0,71,74,79,0,0],
+[76,79,81,0,79,76,74,0],[72,76,79,81,84,0,81,0],
+[79,0,76,72,74,0,71,74],[72,0,79,0,84,0,0,0]];
+const harmony=[
+[48,60,64,67],[45,57,60,64],[41,57,60,65],[43,55,59,62],
+[48,60,64,67],[45,57,60,64],[43,55,59,62],[48,55,60,64],
+[41,57,60,65],[48,55,60,64],[38,53,57,62],[43,55,59,62],
+[48,60,64,67],[41,57,60,65],[43,55,59,62],[48,55,60,64]];
+let musicBus=null,musicNext=0,musicEpoch=0;
+function quietMusic(){
+  if(!musicBus)return;
+  const old=musicBus,t=ac.currentTime;
+  musicBus=null;old.gain.cancelScheduledValues(t);
+  old.gain.setTargetAtTime(0,t,.012);
+  setTimeout(()=>old.disconnect(),130)
+}
+function playMusic(){
+  if(!enabled||!ac||view!=='play'||!world||ac.state!=='running')return;
+  const now=ac.currentTime;
+  if(!musicBus){
+    musicBus=ac.createGain();musicBus.gain.value=.58;musicBus.connect(ac.destination);
+    musicNext=Math.ceil(world.elapsed/eighth);
+    if(world.elapsed<.14)musicNext=0;
+    musicEpoch=now-world.elapsed+.035
+  }
+  function tone(freq,time,duration,level,kind='sine',attack=.006,end=0){
+    const osc=ac.createOscillator(),env=ac.createGain();
+    osc.type=kind;osc.frequency.setValueAtTime(freq,time);
+    if(end)osc.frequency.exponentialRampToValueAtTime(end,time+duration*.72);
+    env.gain.setValueAtTime(0,time);env.gain.linearRampToValueAtTime(level,time+attack);
+    env.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    osc.connect(env);env.connect(musicBus);osc.start(time);osc.stop(time+duration+.005)
+  }
+  const hz=n=>440*2**((n-69)/12);
+  while(musicNext<128&&musicEpoch+musicNext*eighth<now+.22){
+    const j=musicNext++,b=j>>3,i=j%8;
+    const at=musicEpoch+j*eighth+(i%2?.017:0);
+    if(at<now-.1)continue;
+    const t=Math.max(at,now+.003),ch=harmony[b],note=tune[b][i],last=b===15;
+    if(note){
+      const f=hz(note),long=last&&i===4,soft=b>=8&&b<12;
+      tone(f,t,long?.86:soft?.63:.44,i%2?.125:.154,'sine',soft?.031:.005);
+      tone(f*3.98,t,.092,.023);tone(f*2,t,.23,.032);
+      tone(f,t+.155,.22,.018)
+    }
+    if(last&&i>4)continue;
+    if(i===0||i===4){
+      const bass=hz(ch[0]+(i&&!last?7:0));
+      tone(bass,t,.64,.128,'sine',.012);tone(bass*2,t,.34,.041,'triangle');
+      tone(164,t,.16,.105,'sine',.003,64)
+    }
+    if(i===2||i===6||last&&i===4){
+      ch.slice(1).forEach((n,k)=>tone(hz(n),t+.014*k,.32,.038,'triangle'));
+      tone(695,t,.066,.032,'sine',.002,395)
+    }
+    if(i===3||i===7)tone(1170,t,.046,.014,'triangle',.002,811);
+    if(world.bonus&&i%2)tone(hz(ch[1+(j%3)]+24),t,.27,.031)
+  }
+}
+
 function blip(hz,end,length,delay=0,level=.095,type='sine'){
   if(!ac||!enabled)return;
   const osc=ac.createOscillator(),gain=ac.createGain(),t=ac.currentTime+delay;
@@ -604,6 +673,7 @@ function notice(label,duration=1350){
   ],{duration});
 }
 function setView(v){
+  if(v!=='play')quietMusic();
   view=v;document.body.dataset.view=v;mouse=null;focusFish=null
 }
 function layout(){
@@ -699,7 +769,7 @@ $('pauseBtn').onclick=pause;
 $('again').onclick=()=>{if(modal==='break')resume();else start()};
 $('closeBtn').onclick=dismiss;$('homeBtn').onclick=home;
 popup.oncancel=e=>{e.preventDefault();dismiss()};
-$('sound').onclick=()=>{enabled=!enabled;local.set('sound',enabled?1:0);refreshSound();unlock();ding('bubble')};
+$('sound').onclick=()=>{enabled=!enabled;if(!enabled)quietMusic();local.set('sound',enabled?1:0);refreshSound();unlock();ding('bubble')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('pagehide',pause);
 window.addEventListener('resize',layout);
@@ -1254,7 +1324,7 @@ function loop(){
   const now=performance.now(),dt=Math.min(.06,(now-lastFrame)/1000);
   if(view!=='paused'&&view!=='end'){
     clock+=dt;
-    tick(now);lake(clock);
+    tick(now);playMusic();lake(clock);
     if(!reduced||clock<.15)water(clock);
     ctx.clearRect(0,0,W,H);
     if(view==='home')attract(reduced?0:clock);
