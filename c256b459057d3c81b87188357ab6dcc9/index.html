@@ -237,25 +237,53 @@ function light(hex,k){
  const n=parseInt(hex.slice(1),16);
  return 'rgb('+[n>>16,n>>8&255,n&255].map((a,i)=>Math.min(255,Math.round(a*k+Math.max(0,k-1)*[66,57,33][i]+(1-Math.min(1,k))*[5,13,46][i]))).join(',')+')'
 }
-function ball(c,x,y,w,h,color,n=16,m=9,tilt=0){
- let faces=[],prev;
- for(let j=0;j<=m;j++){
-  let row=[],v=Math.PI*(j/m-.5);
-  for(let i=0;i<n;i++){
-   const a=tau*(i+.21*(j%2))/n,X=Math.cos(a)*Math.cos(v),Y=Math.sin(v),Z=Math.sin(a)*Math.cos(v);
-   row.push([x+w*X,y+h*(Y*Math.cos(tilt)-Z*Math.sin(tilt)),Z*Math.cos(tilt)+Y*Math.sin(tilt)])
+// Orthographic hemisphere mesh, smooth vertex lighting baked once per material.
+const skins=new Map();
+function ball(c,x,y,w,h,color,n=16,m=9,material=''){
+ const paint=typeof color==='function',id=[w,h,paint?material:color,n,m].join(':');
+ let tex=skins.get(id);
+ if(!tex){
+  const W=Math.ceil(w*4),H=Math.ceil(h*4);
+  tex=document.createElement('canvas');tex.width=W;tex.height=H;
+  const ctx=tex.getContext('2d'),img=ctx.createImageData(W,H),pixels=img.data;
+  const N=Math.max(32,n*4),M=Math.max(10,m*2);
+  function vertex(a,b){
+   const X=Math.cos(a)*Math.sin(b),Y=Math.sin(a)*Math.sin(b),Z=Math.cos(b);
+   const key=Math.max(0,-X*.46-Y*.73+Z*.505);
+   const edge=(1-Z)**3, rim=edge*(.53-.35*Y);
+   const gloss=Math.pow(Math.max(0,-.32*X-.46*Y+.828*Z),28);
+   const bounce=Math.max(0,Y)*.17+Math.max(0,X)*.095;
+   const diffuse=.64+.47*key+.16*Z+.08*edge;
+   return [(X+1)*W/2,(Y+1)*H/2,diffuse,gloss*88+rim*152+bounce*26,gloss*78+rim*159+bounce*65,gloss*59+rim*189+bounce*156]
   }
-  if(prev)for(let i=0;i<n;i++){
-   const k=(i+1)%n;
-   for(const pts of [[prev[i],prev[k],row[i]],[prev[k],row[k],row[i]]]){
-    const X=(pts[0][0]+pts[1][0]+pts[2][0]-3*x)/(3*w),Y=(pts[0][1]+pts[1][1]+pts[2][1]-3*y)/(3*h),Z=(pts[0][2]+pts[1][2]+pts[2][2])/3;
-    if(Z<-.24)continue;
-    const col=typeof color==='function'?color(X,Y,Z):color;
-    faces.push([Z,pts,light(col,.78-.16*X-.30*Y+.24*Z+.034*((i+j)%3-1)+.28*Math.max(0,1-Z*3)+.29*Math.pow(Math.max(0,-.42*X-.59*Y+.69*Z),20))])
+  const palette=new Map();
+  function tri(a,b,d){
+   const dx=b[0]-a[0],dy=b[1]-a[1],ex=d[0]-a[0],ey=d[1]-a[1],det=dx*ey-dy*ex;
+   if(Math.abs(det)<1e-9)return;
+   const x0=Math.floor(Math.min(a[0],b[0],d[0])),x1=Math.ceil(Math.max(a[0],b[0],d[0]));
+   const y0=Math.floor(Math.min(a[1],b[1],d[1])),y1=Math.ceil(Math.max(a[1],b[1],d[1]));
+   for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
+    const u=i+.5-a[0],v=j+.5-a[1],B=(u*ey-v*ex)/det,D=(v*dx-u*dy)/det,A=1-B-D;
+    if(Math.min(A,B,D)<-1e-6)continue;
+    const hex=paint?color((i+.5)*2/W-1,(j+.5)*2/H-1):color;
+    if(!palette.has(hex))palette.set(hex,parseInt(hex.slice(1),16));
+    const rgb=palette.get(hex),at=(i+j*W)*4,k=A*a[2]+B*b[2]+D*d[2];
+    for(let q=0;q<3;q++){
+     const value=((rgb>>(16-8*q))&255)*k+A*a[q+3]+B*b[q+3]+D*d[q+3];
+     pixels[at+q]=value<224?value:224+31*(1-Math.exp((224-value)/42))
+    }
+    pixels[at+3]=255
    }
-  }prev=row
+  }
+  let prev;
+  for(let j=0;j<=M;j++){
+   const row=Array.from({length:N},(_,i)=>vertex(i*tau/N,j*Math.PI/(2*M)));
+   if(prev)for(let i=0;i<N;i++){let k=(i+1)%N;tri(prev[i],row[i],row[k]);if(j>1)tri(prev[i],row[k],prev[k])}
+   prev=row
+  }
+  ctx.putImageData(img,0,0);skins.set(id,tex)
  }
- faces.sort((a,b)=>a[0]-b[0]);for(let [,p,col]of faces)poly(c,p,col)
+ c.drawImage(tex,x-w,y-h,2*w,2*h)
 }
 function spot(c,x,y,w,h,col){
  c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill()
@@ -271,7 +299,11 @@ function cheek(c,x,y,r){
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'#ff785fba');g.addColorStop(1,'#ff897000');spot(c,x,y,r,r*.76,g)
 }
 function fin(c,pts,col){
- for(let i=1;i<pts.length-1;i++)poly(c,[pts[0],pts[i],pts[i+1]],light(col,[.84,1.18,1,.93,1.24][i%5]))
+ const xx=pts.map(p=>p[0]),yy=pts.map(p=>p[1]),g=c.createLinearGradient(Math.min(...xx),Math.min(...yy),Math.max(...xx),Math.max(...yy));
+ for(const [t,k] of [[0,1.36],[.33,1.12],[.64,.95],[.93,.73],[1,1.12]])g.addColorStop(t,light(col,k));
+ c.beginPath();const end=pts[pts.length-1];c.moveTo((end[0]+pts[0][0])/2,(end[1]+pts[0][1])/2);
+ pts.forEach(([x,y],i)=>{const p=pts[(i+1)%pts.length];const v=pts[(i+pts.length-1)%pts.length];c.lineTo(x*.86+v[0]*.14,y*.86+v[1]*.14);c.quadraticCurveTo(x,y,x*.86+p[0]*.14,y*.86+p[1]*.14)});
+ c.closePath();c.fillStyle=g;c.fill();c.strokeStyle='#fff5cb66';c.lineWidth=.75;c.stroke()
 }
 function fish(c,k,t){
  const p=k===3,g=k===2,col=['#ff8418','#f54328','#ffbf12','#9560dc'][k],beat=Math.sin(t);
@@ -283,11 +315,11 @@ function fish(c,k,t){
  }c.restore();
  if(!p)fin(c,[[5,-20],[-26,-16],[-24,-33],[-10,-40],[4,-36],[16,-24]],col);
  if(p)for(let i=0;i<11;i++){c.save();c.rotate((i+.4)*tau/11);fin(c,[[25,-8],[44,0],[26,8],[31,1]],'#c497ff');c.restore()}
- ball(c,p?0:4,0,p?34:41,33,(x,y)=>p?(y>.31?'#ffe8f3':col):k===1?(y>-.12||x<-.6||x<-.26&&y<-.49?'#fff5df':col):y>.64?(g?'#fff391':'#ffbd57'):col,16,10,.16+.12*beat);
+ ball(c,p?0:4,0,p?34:41,33,(x,y)=>p?(y>.31?'#ffe8f3':col):k===1?(y>-.16+.14*Math.cos(5*x)||x<-.59+.11*Math.sin(6*y)||x<-.26&&y<-.49?'#fff5df':col):y>.64?(g?'#fff391':'#ffbd57'):col,16,10,k);
  if(k===1){ball(c,-18,-2,6,5,col,7,4);ball(c,-8,6,4,3,col,6,3)}
  c.save();c.translate(-9,8);c.rotate(.35*Math.cos(t));fin(c,[[1,0],[-13,-2],[-26,6],[-22,19],[-8,14]],g?'#ff9c09':p?'#9067e9':'#ff5e21');c.restore();
  for(let x of [4,31]){cheek(c,x-2,7,7);dot(c,x,-3,x===4?6.35:5.5)}
- spot(c,-8,-22,4,2,'#fff8c9ad');spot(c,-15,-18,1.7,1.4,'#fff9decc');
+ spot(c,-11+beat*2,-19,3.2,1.8,'#fffbe4ad');spot(c,-17+beat*2,-15,1.4,1.4,'#fff9decc');
  poly(c,p?[[13,10],[18,6],[23,10],[18,9]]:[[13,5],[24,5],[21,11],[17,11]],'#632137');
  if(!p)poly(c,[[16,9],[22,8],[21,11],[17,11]],'#ff887f');
  if(g){fin(c,[[7,-30],[-6,-28],[-12,-46],[1,-39],[7,-53],[14,-39],[25,-45],[20,-29]],'#ffba10');ball(c,7,-36,4,4,'#ff5133',6,4)}
@@ -817,7 +849,7 @@ function leap(c,t,crouch){
  const jump=Math.sin(t*16);
  c.save();c.translate(-56,-5);c.rotate(.26*jump);ball(c,-16,-23,30,28,fur);ball(c,-12,-25,17,16,white);ball(c,-15,-21,9,9,fur);c.restore();
  function paw(i){c.save();c.translate(i%2?32:-42,10);c.rotate((i%2?-1:1)*(.82+.34*Math.cos(t*16+i*2)-crouch*.63));ball(c,0,19,13,25,fur,7,4);ball(c,0,40,13,12,white,11,6);for(let j of [-1,1])spot(c,4*j,48,.7,2.6,"#c38768");c.restore()}
- paw(0);paw(1);ball(c,-6,0,68,39,(x,y)=>y>.35?white:fur);paw(2);paw(3);
+ paw(0);paw(1);ball(c,-6,0,68,39,(x,y)=>y>.35+.1*x*x?white:fur,16,9,fur);paw(2);paw(3);
  fin(c,[[17,-11],[-30,-36],[-24,-18],[-37,-11]],'#da2f2f');
  ball(c,46,-10,40,25,'#c72223');fin(c,[[52,-8],[84,-9],[61,23],[48,17],[26,-10]],'#ef3928');
  for(let j of [30,46,62,78])spot(c,j,3,2.5,2.5,'#fff2ce');ball(c,61,16,6,6,'#ffb516',9,5);
@@ -826,7 +858,7 @@ function leap(c,t,crouch){
   c.save();c.scale(d,1);c.rotate(.065*jump);
   fin(c,[[29,-20],[9,-32],[31,-63],[38,-65],[43,-58],[46,-23],[38,-10]],fur);poly(c,[[22,-34],[36,-54],[39,-26]],'#ffac8a');c.restore()
  }
- ball(c,0,0,54,45,(x,y)=>y>.05+Math.abs(x)*.04?white:fur,18,10);
+ ball(c,0,0,54,45,(x,y)=>y>.05+.12*Math.sin(5*Math.abs(x))-.19*Math.exp(-x*x*30)?white:fur,18,10,fur);
  for(let i of [-1,1]){
   cheek(c,5+i*31,9,13);dot(c,5+i*22,-4,7.4);ball(c,5+i*19,-18,5.8,3.5,white,10,5)
  }
@@ -1243,7 +1275,7 @@ function loop(){
   fin(c,[[52,-18],[21,-54],[72,-94],[80,-79],[78,-18]],fur);
   fin(c,[[39,-48],[62,-80],[67,-78],[70,-19]],'#ff9997');c.restore()
  }
- ball(c,0,0,95,74,(x,y)=>y>.11-Math.abs(x)*.22?cream:fur,20,12);
+ ball(c,0,0,95,74,(x,y)=>y>.12-Math.abs(x)*.26-.22*Math.exp(-x*x*23)?cream:fur,20,12);
  for(let x of [-28,0,28])poly(c,[[x-8,-66],[x+7,-64],[x+4,-37]],'#c15a27');
  for(let d of [-1,1]){
   cheek(c,8+d*52,13,21);dot(c,9+d*39,-5,14);
